@@ -1,0 +1,34 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pem
+*.key
+*.jks
+*.keystore
+keystore.properties
+
+# Dependencies & Builds
+node_modules/
+dist/
+build/
+.wrangler/
+.vite/
+*.tsbuildinfo
+
+# Android / Gradle
+android/.gradle/
+android/local.properties
+android/app/build/
+android/build/
+android/.idea/
+*.iml
+*.apk
+*.aab
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

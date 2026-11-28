@@ -1,0 +1,21 @@
+name = "vocl-hackathon-worker"
+main = "src/index.ts"
+compatibility_date = "2026-11-28"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[vars]
+# Swap GEMINI_LIVE_MODEL to "gemini-2.5-flash-native-audio-dialog" if needed
+GEMINI_LIVE_MODEL = "gemini-3.8-live"
+GEMINI_EVAL_MODEL = "gemini-3.5-flash-lite"
+RATE_LIMIT_MAX_PER_HOUR = "5"
+
+# Secrets (set via `wrangler secret put <NAME>` or `.dev.vars` locally):
+# - GEMINI_API_KEY
+# - SUPABASE_URL
+# - SUPABASE_SERVICE_ROLE_KEY
+# - JUDGE_BYPASS_CODE (optional, e.g. "SCALER2026")

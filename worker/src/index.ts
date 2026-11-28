@@ -1,0 +1,328 @@
+import {
+  buildLiveWsUrl,
+  evaluateApproach,
+  generateAutopsyScorecard,
+  getEvalModel,
+  getLiveModel,
+  mintEphemeralToken,
+} from './gemini';
+import { getProblemById, PROBLEMS } from './problems';
+import {
+  buildInterviewerSystemPrompt,
+  EVALUATE_APPROACH_TOOL_DECLARATION,
+} from './prompts';
+import {
+  checkAndIncrementRateLimit,
+  completeSessionRecord,
+  createSessionRecord,
+  createSignedRecordingUploadUrl,
+  logToolEvent,
+} from './supabase';
+import type {
+  ClientPlatform,
+  EndSessionRequest,
+  Env,
+  StartSessionRequest,
+  StartSessionResponse,
+  ToolRequest,
+} from './types';
+
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Judge-Code',
+  'Access-Control-Max-Age': '86400',
+};
+
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  extraHeaders?: Record<string, string>
+): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...CORS_HEADERS,
+      ...extraHeaders,
+    },
+  });
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function timingSafeEquals(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [hashA, hashB] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(a)),
+    crypto.subtle.digest('SHA-256', enc.encode(b)),
+  ]);
+  const viewA = new Uint8Array(hashA);
+  const viewB = new Uint8Array(hashB);
+  let diff = 0;
+  for (let i = 0; i < viewA.length; i++) {
+    diff |= viewA[i] ^ viewB[i];
+  }
+  return diff === 0;
+}
+
+function getClientIp(request: Request): string {
+  return (
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+    '127.0.0.1'
+  );
+}
+
+async function handleStartSession(
+  request: Request,
+  env: Env
+): Promise<Response> {
+  let body: StartSessionRequest;
+  try {
+    body = (await request.json()) as StartSessionRequest;
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+  }
+
+  const problem = getProblemById(body.problemId);
+  if (!problem) {
+    return jsonResponse({ error: `Unknown problemId: ${body.problemId}` }, 404);
+  }
+
+  const platform: ClientPlatform =
+    body.platform === 'android' ? 'android' : 'web';
+
+  const url = new URL(request.url);
+  const providedJudgeCode =
+    body.judgeCode?.trim() ||
+    request.headers.get('X-Judge-Code')?.trim() ||
+    url.searchParams.get('judge')?.trim() ||
+    '';
+
+  const expectedJudgeCode = env.JUDGE_BYPASS_CODE?.trim() || '';
+  const isJudgeBypass =
+    Boolean(providedJudgeCode) &&
+    Boolean(expectedJudgeCode) &&
+    (await timingSafeEquals(providedJudgeCode, expectedJudgeCode));
+
+  const clientIpHash = await sha256Hex(getClientIp(request));
+  const maxPerHour = Math.max(
+    1,
+    parseInt(env.RATE_LIMIT_MAX_PER_HOUR || '5', 10) || 5
+  );
+
+  if (!isJudgeBypass) {
+    const quota = await checkAndIncrementRateLimit(env, clientIpHash, maxPerHour);
+    if (!quota.allowed) {
+      return jsonResponse(
+        {
+          error: `Hourly session limit reached (${maxPerHour}/hour). Please try again later.`,
+          resetAt: quota.resetAt,
+        },
+        429,
+        { 'Cache-Control': 'no-store' }
+      );
+    }
+  }
+
+  const sessionId = crypto.randomUUID();
+  const ext = platform === 'android' ? 'ogg' : 'webm';
+  const objectKey = `${sessionId}.${ext}`;
+  const audioPath = `recordings/${objectKey}`;
+  const liveModel = getLiveModel(env);
+
+  // Run Supabase session insert, Gemini ephemeral token mint, and signed upload URL in parallel
+  const [, ephemeralToken, signedUpload] = await Promise.all([
+    createSessionRecord(env, {
+      id: sessionId,
+      problemId: problem.id,
+      platform,
+      clientIpHash,
+      judgeTag: isJudgeBypass ? 'judge' : null,
+      audioStoragePath: audioPath,
+    }),
+    mintEphemeralToken(env),
+    createSignedRecordingUploadUrl(env, objectKey),
+  ]);
+
+  const payload: StartSessionResponse = {
+    sessionId,
+    problem,
+    ephemeralToken,
+    liveModel,
+    wsUrl: buildLiveWsUrl(ephemeralToken),
+    systemInstruction: buildInterviewerSystemPrompt(problem),
+    toolDeclarations: [EVALUATE_APPROACH_TOOL_DECLARATION],
+    uploadUrl: signedUpload.uploadUrl,
+    uploadToken: signedUpload.uploadToken,
+    audioPath,
+  };
+
+  return jsonResponse(payload, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function handleToolCall(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext
+): Promise<Response> {
+  let body: ToolRequest;
+  try {
+    body = (await request.json()) as ToolRequest;
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+  }
+
+  if (!body.sessionId || !body.problemId || !body.toolName) {
+    return jsonResponse(
+      { error: 'sessionId, problemId, and toolName are required' },
+      400
+    );
+  }
+
+  const problem = getProblemById(body.problemId);
+  if (!problem) {
+    return jsonResponse({ error: `Unknown problemId: ${body.problemId}` }, 404);
+  }
+
+  if (body.toolName !== 'evaluate_approach') {
+    return jsonResponse({ error: `Unsupported tool: ${body.toolName}` }, 400);
+  }
+
+  const startedAt = Date.now();
+  const verdict = await evaluateApproach(env, problem, {
+    candidateSummary: String(body.args?.candidateSummary || ''),
+    claimedTimeComplexity: body.args?.claimedTimeComplexity
+      ? String(body.args.claimedTimeComplexity)
+      : undefined,
+    claimedSpaceComplexity: body.args?.claimedSpaceComplexity
+      ? String(body.args.claimedSpaceComplexity)
+      : undefined,
+    mentionedEdgeCases: Array.isArray(body.args?.mentionedEdgeCases)
+      ? body.args.mentionedEdgeCases.map(String)
+      : undefined,
+    hintRequested: Boolean(body.args?.hintRequested),
+  });
+  const latencyMs = Date.now() - startedAt;
+
+  ctx.waitUntil(
+    logToolEvent(env, {
+      sessionId: body.sessionId,
+      toolName: body.toolName,
+      payload: body.args ?? {},
+      verdict,
+      latencyMs,
+    })
+  );
+
+  return jsonResponse(verdict, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function handleEndSession(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext
+): Promise<Response> {
+  let body: EndSessionRequest;
+  try {
+    body = (await request.json()) as EndSessionRequest;
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+  }
+
+  if (!body.sessionId || !body.problemId) {
+    return jsonResponse({ error: 'sessionId and problemId are required' }, 400);
+  }
+
+  const problem = getProblemById(body.problemId);
+  if (!problem) {
+    return jsonResponse({ error: `Unknown problemId: ${body.problemId}` }, 404);
+  }
+
+  const durationSec = Math.max(0, Math.round(Number(body.durationSec) || 0));
+  const transcript = Array.isArray(body.transcript) ? body.transcript : [];
+  const scorecard = await generateAutopsyScorecard(
+    env,
+    problem,
+    transcript,
+    durationSec
+  );
+
+  const telemetry = {
+    ...(body.clientTelemetry ?? {}),
+    audioUploaded: Boolean(body.audioUploaded),
+    transcriptTurns: transcript.length,
+  };
+
+  ctx.waitUntil(
+    completeSessionRecord(env, {
+      sessionId: body.sessionId,
+      durationSec,
+      transcript,
+      scorecard,
+      audioStoragePath: body.audioUploaded ? null : '',
+      telemetry,
+    })
+  );
+
+  return jsonResponse(scorecard, 200, { 'Cache-Control': 'no-store' });
+}
+
+export default {
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx: ExecutionContext
+  ): Promise<Response> {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    const url = new URL(request.url);
+    const { pathname } = url;
+
+    try {
+      if (request.method === 'GET' && pathname === '/health') {
+        return jsonResponse({
+          ok: true,
+          liveModel: getLiveModel(env),
+          evalModel: getEvalModel(env),
+        });
+      }
+
+      if (request.method === 'GET' && pathname === '/api/problems') {
+        return jsonResponse(PROBLEMS, 200, {
+          'Cache-Control': 'public, max-age=300',
+        });
+      }
+
+      if (request.method === 'POST' && pathname === '/api/session/start') {
+        return await handleStartSession(request, env);
+      }
+
+      if (request.method === 'POST' && pathname === '/api/tool') {
+        return await handleToolCall(request, env, ctx);
+      }
+
+      if (request.method === 'POST' && pathname === '/api/session/end') {
+        return await handleEndSession(request, env, ctx);
+      }
+
+      return jsonResponse({ error: 'Not found' }, 404);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Internal server error';
+      console.error(`Unhandled Worker error on ${request.method} ${pathname}:`, err);
+      return jsonResponse({ error: message }, 500, {
+        'Cache-Control': 'no-store',
+      });
+    }
+  },
+} satisfies ExportedHandler<Env>;
