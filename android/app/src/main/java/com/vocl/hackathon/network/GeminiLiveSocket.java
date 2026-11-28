@@ -414,10 +414,10 @@ public class GeminiLiveSocket {
             item.put("id", id);
             item.put("name", name);
             item.put("response", response);
+            item.put("scheduling", "WHEN_IDLE");
 
             JSONObject inner = new JSONObject();
             inner.put("functionResponses", new JSONArray().put(item));
-            inner.put("scheduling", "WHEN_IDLE");
 
             JSONObject root = new JSONObject();
             root.put("toolResponse", inner);

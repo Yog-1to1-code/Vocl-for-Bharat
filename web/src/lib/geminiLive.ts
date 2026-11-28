@@ -492,8 +492,7 @@ export class GeminiLiveClient {
     if (this.closed || this.ws?.readyState !== WebSocket.OPEN) return;
     this.sendJson({
       toolResponse: {
-        functionResponses: [{ id, name, response }],
-        scheduling: 'WHEN_IDLE',
+        functionResponses: [{ id, name, response, scheduling: 'WHEN_IDLE' }],
       },
     });
   }
