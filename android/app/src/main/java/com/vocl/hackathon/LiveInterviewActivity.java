@@ -24,6 +24,7 @@ public class LiveInterviewActivity extends AppCompatActivity
     private TextView tvBriefToggleBadge;
     private TextView tvTimer;
     private TextView tvStateCaption;
+    private TextView tvLiveCaption;
     private TextView tvLiveError;
     private LinearLayout cardInlineBrief;
     private TextView tvInlinePrompt;
@@ -45,6 +46,7 @@ public class LiveInterviewActivity extends AppCompatActivity
         tvBriefToggleBadge = findViewById(R.id.tvBriefToggleBadge);
         tvTimer = findViewById(R.id.tvLiveTimer);
         tvStateCaption = findViewById(R.id.tvLiveStateCaption);
+        tvLiveCaption = findViewById(R.id.tvLivePromptQuote);
         tvLiveError = findViewById(R.id.tvLiveError);
         cardInlineBrief = findViewById(R.id.cardInlineBrief);
         tvInlinePrompt = findViewById(R.id.tvInlineBriefPrompt);
@@ -127,6 +129,10 @@ public class LiveInterviewActivity extends AppCompatActivity
         voiceOrbView.setAmplitude(snap.amplitude);
         tvStateCaption.setTextColor(accentColor);
         tvStateCaption.setText(caption);
+
+        if (snap.liveCaption != null && !snap.liveCaption.isEmpty()) {
+            tvLiveCaption.setText(snap.liveCaption);
+        }
 
         btnMuteMic.setImageResource(snap.muted ? R.drawable.ic_mic_off : R.drawable.ic_mic_white);
 

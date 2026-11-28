@@ -2487,3 +2487,92 @@ input {
     margin: 0 auto 4px;
   }
 }
+
+/* ==========================================================================
+   Minimal Grading Screen, Floating Desktop Brief Card, and Live Captions
+   ========================================================================== */
+.grading-minimal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+  max-width: 380px;
+}
+
+.grading-minimal-spinner {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.grading-minimal-text {
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.hig-floating-brief {
+  position: fixed;
+  top: 80px;
+  right: 24px;
+  width: 360px;
+  max-height: calc(100vh - 180px);
+  z-index: 50;
+  border-radius: 20px;
+  background: rgba(24, 24, 27, 0.82);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+  overflow-y: auto;
+}
+
+.hig-caption-slot {
+  width: 100%;
+  max-width: 560px;
+  min-height: 4.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hig-live-caption {
+  width: 100%;
+  max-height: 4.65em;
+  overflow-y: auto;
+  scrollbar-width: none;
+  font-size: 1.02rem;
+  line-height: 1.55;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.86);
+  text-align: center;
+  animation: captionFadeIn 0.22s ease-out;
+}
+
+.hig-live-caption::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes captionFadeIn {
+  from {
+    opacity: 0.4;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1023px) {
+  .hig-floating-brief {
+    display: none;
+  }
+}

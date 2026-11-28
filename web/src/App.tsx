@@ -3,10 +3,7 @@ import { Award, Download, Headphones, User } from 'lucide-react';
 import { AutopsyScorecard } from './components/AutopsyScorecard';
 import { DrillBrowser } from './components/DrillBrowser';
 import { GradesView } from './components/GradesView';
-import {
-  GradingScreen,
-  type GradingStepIndex,
-} from './components/GradingScreen';
+import { GradingScreen } from './components/GradingScreen';
 import { PocketCallScreen } from './components/PocketCallScreen';
 import { ProblemBrief } from './components/ProblemBrief';
 import { ProfileView } from './components/ProfileView';
@@ -56,11 +53,10 @@ export function App() {
   const [sessionState, setSessionState] =
     useState<LiveSessionState>('connecting');
   const [timerStarted, setTimerStarted] = useState(false);
+  const [liveCaption, setLiveCaption] = useState('');
   const [amplitude, setAmplitude] = useState(0);
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
-
-  const [gradingStep, setGradingStep] = useState<GradingStepIndex>(0);
 
   const [scorecard, setScorecard] = useState<ScorecardData | null>(null);
   const [finalDurationSec, setFinalDurationSec] = useState(0);
@@ -134,6 +130,7 @@ export function App() {
     setMuted(false);
     setPaused(false);
     setTimerStarted(false);
+    setLiveCaption('');
     setAmplitude(0);
     setSessionState('connecting');
 
@@ -145,6 +142,7 @@ export function App() {
         onStateChange: (next) => setSessionState(next),
         onAmplitude: (level) => setAmplitude(level),
         onFirstAiAudio: () => setTimerStarted(true),
+        onCaptionUpdate: (caption) => setLiveCaption(caption),
         onError: (msg) => setError(msg),
       });
       liveClientRef.current = client;
@@ -198,7 +196,6 @@ export function App() {
       liveClientRef.current = null;
       client?.teardownImmediately();
 
-      setGradingStep(0);
       setScreen('grading');
 
       try {
@@ -222,7 +219,6 @@ export function App() {
           throw new Error('Missing session metadata');
         }
 
-        setGradingStep(1);
         const graded = await endSession({
           sessionId: sessionMeta.sessionId,
           problemId: selectedProblem.id,
@@ -232,7 +228,6 @@ export function App() {
           clientTelemetry: result.telemetry,
         });
 
-        setGradingStep(2);
         const updatedHistory = saveCompletedSession({
           id: sessionMeta.sessionId,
           problem: selectedProblem,
@@ -313,6 +308,7 @@ export function App() {
         problem={selectedProblem}
         sessionState={sessionState}
         timerStarted={timerStarted}
+        liveCaption={liveCaption}
         amplitude={amplitude}
         muted={muted}
         paused={paused}
@@ -329,8 +325,6 @@ export function App() {
   if (screen === 'grading' && selectedProblem) {
     return (
       <GradingScreen
-        problem={selectedProblem}
-        step={gradingStep}
         error={error}
         onReturnToGrades={handleBackToGrades}
       />

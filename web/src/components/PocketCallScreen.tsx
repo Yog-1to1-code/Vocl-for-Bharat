@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Lightbulb,
@@ -14,6 +14,7 @@ interface PocketCallScreenProps {
   problem: Problem;
   sessionState: LiveSessionState;
   timerStarted: boolean;
+  liveCaption: string;
   amplitude: number;
   muted: boolean;
   paused: boolean;
@@ -48,6 +49,7 @@ export function PocketCallScreen({
   problem,
   sessionState,
   timerStarted,
+  liveCaption,
   amplitude,
   muted,
   paused,
@@ -60,6 +62,7 @@ export function PocketCallScreen({
 }: PocketCallScreenProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [showBrief, setShowBrief] = useState(false);
+  const captionRef = useRef<HTMLDivElement | null>(null);
 
   // Start timer ONLY after Gemini connects AND delivers its first audio chunk
   useEffect(() => {
@@ -70,6 +73,14 @@ export function PocketCallScreen({
     return () => window.clearInterval(id);
   }, [timerStarted, paused, ending]);
 
+  // Smoothly keep the latest streamed caption lines in view
+  useEffect(() => {
+    const el = captionRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
+  }, [liveCaption]);
+
   const effectiveState: LiveSessionState = paused ? 'paused' : sessionState;
   const meta = STATE_META[effectiveState];
   const clampedAmp = paused ? 0 : Math.max(0, Math.min(1, amplitude));
@@ -77,7 +88,7 @@ export function PocketCallScreen({
   const innerScale = 1 + clampedAmp * 0.16;
 
   return (
-    <div className={`hig-call-shell ${showBrief ? 'inspector-open' : ''}`}>
+    <div className="hig-call-shell">
       <div className="hig-call-stage">
         {/* Clean Apple HIG Top Bar */}
         <header className="hig-call-topbar">
@@ -124,15 +135,24 @@ export function PocketCallScreen({
             </div>
           </div>
 
-          <p className="hig-stage-caption">
-            {paused
-              ? 'Paused · Tap Resume to continue'
-              : effectiveState === 'reconnecting'
-                ? 'Restoring live audio session…'
-                : !timerStarted
-                  ? 'Preparing your interviewer…'
-                  : 'Speak naturally in English or Hinglish'}
-          </p>
+          {/* Live Gemini Captions (minimal, centered, 2-3 lines with smooth auto-scroll) */}
+          <div className="hig-caption-slot" aria-live="polite">
+            {liveCaption ? (
+              <div ref={captionRef} className="hig-live-caption">
+                {liveCaption}
+              </div>
+            ) : (
+              <p className="hig-stage-caption">
+                {paused
+                  ? 'Paused · Tap Resume to continue'
+                  : effectiveState === 'reconnecting'
+                    ? 'Restoring live audio session…'
+                    : !timerStarted
+                      ? 'Preparing your interviewer…'
+                      : 'Speak naturally in English or Hinglish'}
+              </p>
+            )}
+          </div>
 
           {error && <div className="error-banner compact-error">{error}</div>}
         </main>
@@ -192,9 +212,9 @@ export function PocketCallScreen({
         </footer>
       </div>
 
-      {/* Desktop Right-Side Inspector Sheet (>= 1024px) */}
+      {/* Desktop Floating Translucent Glass Brief Card (>= 1024px) */}
       {showBrief && (
-        <aside className="hig-desktop-inspector" aria-label="Problem brief">
+        <aside className="hig-floating-brief" aria-label="Problem brief">
           <div className="hig-inspector-head">
             <span className="section-label">PROBLEM BRIEF</span>
             <button

@@ -11,6 +11,7 @@ export interface GeminiLiveCallbacks {
   onStateChange: (state: LiveSessionState) => void;
   onAmplitude: (level: number) => void;
   onFirstAiAudio: () => void;
+  onCaptionUpdate: (caption: string) => void;
   onError: (message: string) => void;
 }
 
@@ -86,6 +87,8 @@ export class GeminiLiveClient {
   private isPaused = false;
   private closed = false;
   private hasDeliveredFirstAudio = false;
+  private currentCaption = '';
+  private captionTurnEnded = false;
 
   private resumptionHandle: string | null = null;
   private reconnectAttempts = 0;
@@ -359,6 +362,9 @@ export class GeminiLiveClient {
         this.telemetry.bargeInCount += 1;
         this.flushPlayback();
         this.isModelSpeaking = false;
+        if (this.currentCaption) {
+          this.captionTurnEnded = true;
+        }
         if (!this.isAnalyzing && !this.isPaused) {
           this.callbacks.onStateChange('listening');
         }
@@ -370,6 +376,7 @@ export class GeminiLiveClient {
 
       if (sc.outputTranscription?.text) {
         this.appendTranscript('model', sc.outputTranscription.text);
+        this.updateLiveCaption(sc.outputTranscription.text);
       }
 
       if (!this.isPaused) {
@@ -382,10 +389,15 @@ export class GeminiLiveClient {
         }
       }
 
-      if (sc.turnComplete && this.activeSources.size === 0) {
-        this.isModelSpeaking = false;
-        if (!this.isAnalyzing && !this.isPaused) {
-          this.callbacks.onStateChange('listening');
+      if (sc.turnComplete) {
+        if (this.currentCaption) {
+          this.captionTurnEnded = true;
+        }
+        if (this.activeSources.size === 0) {
+          this.isModelSpeaking = false;
+          if (!this.isAnalyzing && !this.isPaused) {
+            this.callbacks.onStateChange('listening');
+          }
         }
       }
     }
@@ -528,6 +540,20 @@ export class GeminiLiveClient {
     }
     this.isModelSpeaking = false;
     this.callbacks.onAmplitude(0);
+  }
+
+  private updateLiveCaption(chunk: string): void {
+    const cleaned = chunk.replace(/\s+/g, ' ').trim();
+    if (!cleaned) return;
+    if (this.captionTurnEnded) {
+      this.currentCaption = cleaned;
+      this.captionTurnEnded = false;
+    } else {
+      this.currentCaption = this.currentCaption
+        ? `${this.currentCaption} ${cleaned}`.replace(/\s+/g, ' ').trim()
+        : cleaned;
+    }
+    this.callbacks.onCaptionUpdate(this.currentCaption);
   }
 
   private appendTranscript(role: 'user' | 'model', chunk: string): void {

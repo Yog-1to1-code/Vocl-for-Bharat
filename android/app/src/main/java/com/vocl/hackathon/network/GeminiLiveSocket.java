@@ -34,6 +34,7 @@ public class GeminiLiveSocket {
         void onStateChange(Models.LiveSessionState state);
         void onPcm24kAudio(byte[] pcmBytes);
         void onInterrupted();
+        void onCaptionUpdate(String caption);
         void onError(String message);
     }
 
@@ -48,6 +49,10 @@ public class GeminiLiveSocket {
 
     private final List<Models.TranscriptTurn> transcript =
             Collections.synchronizedList(new ArrayList<>());
+
+    private final Object captionLock = new Object();
+    private String currentCaption = "";
+    private boolean captionTurnEnded = false;
 
     private long connectStartMs = 0L;
     private long connectLatencyMs = 0L;
@@ -201,6 +206,11 @@ public class GeminiLiveSocket {
             if (sc != null) {
                 if (sc.optBoolean("interrupted", false)) {
                     bargeInCount.incrementAndGet();
+                    synchronized (captionLock) {
+                        if (!currentCaption.isEmpty()) {
+                            captionTurnEnded = true;
+                        }
+                    }
                     listener.onInterrupted();
                     if (!analyzing.get()) {
                         listener.onStateChange(Models.LiveSessionState.LISTENING);
@@ -214,7 +224,9 @@ public class GeminiLiveSocket {
 
                 JSONObject outTrans = sc.optJSONObject("outputTranscription");
                 if (outTrans != null) {
-                    appendTranscript("model", outTrans.optString("text", ""));
+                    String outText = outTrans.optString("text", "");
+                    appendTranscript("model", outText);
+                    updateLiveCaption(outText);
                 }
 
                 JSONObject modelTurn = sc.optJSONObject("modelTurn");
@@ -239,8 +251,15 @@ public class GeminiLiveSocket {
                     }
                 }
 
-                if (sc.optBoolean("turnComplete", false) && !analyzing.get()) {
-                    listener.onStateChange(Models.LiveSessionState.LISTENING);
+                if (sc.optBoolean("turnComplete", false)) {
+                    synchronized (captionLock) {
+                        if (!currentCaption.isEmpty()) {
+                            captionTurnEnded = true;
+                        }
+                    }
+                    if (!analyzing.get()) {
+                        listener.onStateChange(Models.LiveSessionState.LISTENING);
+                    }
                 }
             }
 
@@ -306,6 +325,26 @@ public class GeminiLiveSocket {
                 listener.onStateChange(Models.LiveSessionState.LISTENING);
             }
         });
+    }
+
+    private void updateLiveCaption(String chunk) {
+        if (chunk == null) return;
+        String cleaned = chunk.replaceAll("\\s+", " ").trim();
+        if (cleaned.isEmpty()) return;
+
+        String latest;
+        synchronized (captionLock) {
+            if (captionTurnEnded) {
+                currentCaption = cleaned;
+                captionTurnEnded = false;
+            } else {
+                currentCaption = currentCaption.isEmpty()
+                        ? cleaned
+                        : (currentCaption + " " + cleaned).replaceAll("\\s+", " ").trim();
+            }
+            latest = currentCaption;
+        }
+        listener.onCaptionUpdate(latest);
     }
 
     private void appendTranscript(String role, String chunk) {

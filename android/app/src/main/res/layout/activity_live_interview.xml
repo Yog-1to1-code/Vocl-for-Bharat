@@ -153,13 +153,16 @@
             android:id="@+id/tvLivePromptQuote"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="14dp"
-            android:layout_marginTop="12dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="14dp"
+            android:ellipsize="end"
             android:gravity="center"
             android:lineSpacingExtra="4dp"
-            android:text="“Walk through your approach out loud in English or Hinglish.”"
-            android:textColor="@color/vocl_text_primary"
-            android:textSize="17sp" />
+            android:maxLines="3"
+            android:minLines="2"
+            android:text="Walk through your approach out loud in English or Hinglish."
+            android:textColor="#D9FFFFFF"
+            android:textSize="15.5sp" />
 
         <TextView
             android:id="@+id/tvLiveError"

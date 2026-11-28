@@ -258,7 +258,8 @@ public class PocketModeForegroundService extends Service {
                                         level,
                                         snap.muted,
                                         snap.error,
-                                        snap.scorecard
+                                        snap.scorecard,
+                                        snap.liveCaption
                                 ));
                             }
                         },
@@ -271,7 +272,8 @@ public class PocketModeForegroundService extends Service {
                                     level,
                                     snap.muted,
                                     snap.error,
-                                    snap.scorecard
+                                    snap.scorecard,
+                                    snap.liveCaption
                             ));
                         }
                 );
@@ -299,7 +301,8 @@ public class PocketModeForegroundService extends Service {
                                         snap.amplitude,
                                         snap.muted,
                                         snap.error,
-                                        snap.scorecard
+                                        snap.scorecard,
+                                        snap.liveCaption
                                 ));
                             }
 
@@ -315,6 +318,21 @@ public class PocketModeForegroundService extends Service {
                                 if (audioEngine != null) {
                                     audioEngine.flushPlayback();
                                 }
+                            }
+
+                            @Override
+                            public void onCaptionUpdate(String caption) {
+                                Models.PocketSessionSnapshot snap = Store.get();
+                                Store.publish(new Models.PocketSessionSnapshot(
+                                        snap.activeProblem,
+                                        snap.state,
+                                        snap.elapsedSec,
+                                        snap.amplitude,
+                                        snap.muted,
+                                        snap.error,
+                                        snap.scorecard,
+                                        caption
+                                ));
                             }
 
                             @Override
@@ -344,7 +362,8 @@ public class PocketModeForegroundService extends Service {
                     snap.amplitude,
                     snap.muted,
                     snap.error,
-                    snap.scorecard
+                    snap.scorecard,
+                    snap.liveCaption
             ));
         }, 1, 1, TimeUnit.SECONDS);
     }
@@ -362,7 +381,8 @@ public class PocketModeForegroundService extends Service {
                 nextMuted ? 0f : snap.amplitude,
                 nextMuted,
                 snap.error,
-                snap.scorecard
+                snap.scorecard,
+                snap.liveCaption
         ));
     }
 

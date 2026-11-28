@@ -188,6 +188,7 @@ public final class Models {
         public final boolean muted;
         public final String error;
         public final AutopsyScorecard scorecard;
+        public final String liveCaption;
 
         public PocketSessionSnapshot(
                 Problem activeProblem,
@@ -198,6 +199,19 @@ public final class Models {
                 String error,
                 AutopsyScorecard scorecard
         ) {
+            this(activeProblem, state, elapsedSec, amplitude, muted, error, scorecard, "");
+        }
+
+        public PocketSessionSnapshot(
+                Problem activeProblem,
+                LiveSessionState state,
+                int elapsedSec,
+                float amplitude,
+                boolean muted,
+                String error,
+                AutopsyScorecard scorecard,
+                String liveCaption
+        ) {
             this.activeProblem = activeProblem;
             this.state = state;
             this.elapsedSec = elapsedSec;
@@ -205,10 +219,11 @@ public final class Models {
             this.muted = muted;
             this.error = error;
             this.scorecard = scorecard;
+            this.liveCaption = liveCaption != null ? liveCaption : "";
         }
 
         public static PocketSessionSnapshot idle() {
-            return new PocketSessionSnapshot(null, LiveSessionState.IDLE, 0, 0f, false, null, null);
+            return new PocketSessionSnapshot(null, LiveSessionState.IDLE, 0, 0f, false, null, null, "");
         }
     }
 
