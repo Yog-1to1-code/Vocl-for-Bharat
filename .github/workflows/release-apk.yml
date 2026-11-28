@@ -1,0 +1,133 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+        type: string
+      api_base_url:
+        description: 'Cloudflare Worker API_BASE_URL (optional; defaults to repo variable API_BASE_URL)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build & Publish Vocl Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve release metadata
+        id: meta
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_API_URL: ${{ inputs.api_base_url }}
+          VAR_API_URL: ${{ vars.API_BASE_URL }}
+          SECRET_API_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RELEASE_TAG="$INPUT_TAG"
+          else
+            RELEASE_TAG="${{ github.ref_name }}"
+          fi
+
+          VERSION_NAME="${RELEASE_TAG#v}"
+          API_URL="${INPUT_API_URL:-${VAR_API_URL:-$SECRET_API_URL}}"
+
+          if [ -z "$API_URL" ]; then
+            echo "::warning::API_BASE_URL is not set in repository variables or workflow input. The APK will default to http://10.0.2.2:8787 (emulator only). Set Settings -> Secrets and variables -> Actions -> Variables -> API_BASE_URL to your deployed Cloudflare Worker URL."
+          fi
+
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "api_base_url=$API_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Configure release keystore (optional)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/vocl-release.jks
+          cat <<EOF > android/keystore.properties
+          storeFile=vocl-release.jks
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          EOF
+
+      - name: Build Android Release APK
+        working-directory: android
+        env:
+          API_BASE_URL: ${{ steps.meta.outputs.api_base_url }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          JUDGE_BYPASS_CODE: ${{ secrets.JUDGE_BYPASS_CODE }}
+        run: |
+          chmod +x ./gradlew
+          GRADLE_ARGS=("-PVERSION_NAME=${VERSION_NAME}" "-PVERSION_CODE=${GITHUB_RUN_NUMBER}")
+          if [ -n "$API_BASE_URL" ]; then
+            GRADLE_ARGS+=("-PAPI_BASE_URL=${API_BASE_URL}")
+          fi
+          if [ -n "$JUDGE_BYPASS_CODE" ]; then
+            GRADLE_ARGS+=("-PJUDGE_BYPASS_CODE=${JUDGE_BYPASS_CODE}")
+          fi
+          ./gradlew assembleRelease --no-daemon "${GRADLE_ARGS[@]}"
+
+      - name: Package APK & checksums
+        shell: bash
+        run: |
+          mkdir -p release-artifacts
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "Release APK not found at $APK_SRC"
+            exit 1
+          fi
+          cp "$APK_SRC" "release-artifacts/Vocl-Pocket-Mode.apk"
+          (cd release-artifacts && sha256sum Vocl-Pocket-Mode.apk > SHA256SUMS.txt)
+          ls -lh release-artifacts/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.release_tag }}
+          name: Vocl Pocket Mode ${{ steps.meta.outputs.release_tag }}
+          make_latest: true
+          generate_release_notes: true
+          body: |
+            ### Vocl — Android Pocket Mode (${{ steps.meta.outputs.release_tag }})
+
+            Hands-free, screen-off AI technical interview practice powered by `PocketModeForegroundService` + Gemini Live.
+
+            #### Install on Android
+            1. Download **`Vocl-Pocket-Mode.apk`** from the **Assets** section below.
+            2. Open the downloaded APK on your Android phone (Android 8.0+ / API 26+).
+            3. If prompted, allow **"Install unknown apps"** for your browser or file manager, then tap **Install**.
+            4. Grant microphone (and notification/Bluetooth) permissions to enable true screen-off Pocket Mode.
+          files: |
+            release-artifacts/Vocl-Pocket-Mode.apk
+            release-artifacts/SHA256SUMS.txt

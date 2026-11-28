@@ -17,7 +17,7 @@ export const API_BASE_URL = (
 
 export const APK_RELEASE_URL = (
   import.meta.env.VITE_APK_RELEASE_URL ||
-  'https://github.com/your-org/vocl-build-for-bharat/releases/latest'
+  'https://github.com/Yog-1to1-code/Vocl-for-Bharat/releases/latest'
 ).trim();
 
 function buildApiUrl(path: string): string {

@@ -36,6 +36,9 @@ def releaseKeyPassword = (localProps.getProperty('RELEASE_KEY_PASSWORD')
         ?: keystoreProps.getProperty('keyPassword')
         ?: '').toString().trim()
 
+def appVersionCode = ((project.findProperty('VERSION_CODE') ?: '1').toString().trim()).toInteger()
+def appVersionName = (project.findProperty('VERSION_NAME') ?: '1.0.0-hackathon').toString().trim()
+
 android {
     namespace 'com.vocl.hackathon'
     compileSdk 34
@@ -44,8 +47,8 @@ android {
         applicationId "com.vocl.hackathon"
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0-hackathon"
+        versionCode appVersionCode
+        versionName appVersionName
 
         buildConfigField "String", "API_BASE_URL", "\"${apiBaseUrl.replace('"', '\\"')}\""
         buildConfigField "String", "JUDGE_CODE", "\"${judgeCode.replace('"', '\\"')}\""
