@@ -2,23 +2,33 @@ name: Release Android APK
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - 'shared/problems.json'
+      - '.github/workflows/release-apk.yml'
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
-        required: true
-        default: 'v1.0.0'
+        description: 'Release tag (leave blank for auto v1.0.<run_number>)'
+        required: false
+        default: ''
         type: string
       api_base_url:
-        description: 'Cloudflare Worker API_BASE_URL (optional; defaults to repo variable API_BASE_URL)'
+        description: 'Cloudflare Worker API_BASE_URL (optional; defaults to repo variable or live Worker URL)'
         required: false
         default: ''
         type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: android-release-apk
+  cancel-in-progress: true
 
 jobs:
   build-and-release:
@@ -47,18 +57,16 @@ jobs:
           VAR_API_URL: ${{ vars.API_BASE_URL }}
           SECRET_API_URL: ${{ secrets.API_BASE_URL }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            RELEASE_TAG="${{ github.ref_name }}"
+          elif [ -n "$INPUT_TAG" ]; then
             RELEASE_TAG="$INPUT_TAG"
           else
-            RELEASE_TAG="${{ github.ref_name }}"
+            RELEASE_TAG="v1.0.${{ github.run_number }}"
           fi
 
           VERSION_NAME="${RELEASE_TAG#v}"
           API_URL="${INPUT_API_URL:-${VAR_API_URL:-$SECRET_API_URL}}"
-
-          if [ -z "$API_URL" ]; then
-            echo "::warning::API_BASE_URL is not set in repository variables or workflow input. The APK will default to http://10.0.2.2:8787 (emulator only). Set Settings -> Secrets and variables -> Actions -> Variables -> API_BASE_URL to your deployed Cloudflare Worker URL."
-          fi
 
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
