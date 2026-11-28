@@ -21,6 +21,10 @@ export function getEvalModel(env: Env): string {
   return env.GEMINI_EVAL_MODEL?.trim() || 'gemini-3-flash-preview';
 }
 
+export function getToolModel(env: Env): string {
+  return env.GEMINI_TOOL_MODEL?.trim() || getEvalModel(env);
+}
+
 export function buildLiveWsUrl(ephemeralToken: string): string {
   return `${GEMINI_LIVE_WS_BASE}?access_token=${encodeURIComponent(ephemeralToken)}`;
 }
@@ -96,14 +100,60 @@ class UpstreamHttpError extends Error {
   }
 }
 
+function parseJsonResponse<T>(rawText: string): T {
+  const cleaned = rawText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    // Fallback for models (e.g. Gemma) that wrap JSON in brief prose
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
+    }
+    throw new Error('Model returned non-JSON output');
+  }
+}
+
 async function generateStructuredJson<T>(
   env: Env,
+  model: string,
   prompt: string,
   responseSchema: Record<string, unknown>,
   options: StructuredJsonOptions
 ): Promise<T> {
-  const model = getEvalModel(env);
   const apiKey = env.GEMINI_API_KEY?.trim() || '';
+  const lowerModel = model.toLowerCase();
+  const isGemma = lowerModel.startsWith('gemma');
+  const isGemini3 = lowerModel.startsWith('gemini-3');
+
+  const finalPrompt = isGemma
+    ? [
+        'STRICT OUTPUT REQUIREMENT: Return ONLY valid raw JSON with no markdown fences, no backticks, and no extra commentary.',
+        '',
+        prompt,
+      ].join('\n')
+    : prompt;
+
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.2,
+    maxOutputTokens: options.maxOutputTokens,
+  };
+
+  if (!isGemma) {
+    generationConfig.responseMimeType = 'application/json';
+    generationConfig.responseSchema = responseSchema;
+    if (isGemini3) {
+      generationConfig.thinkingConfig = {
+        thinkingLevel: 'LOW',
+      };
+    }
+  }
+
   const maxAttempts = 1 + Math.max(0, options.retries ?? 0);
   let lastError: unknown;
 
@@ -122,16 +172,8 @@ async function generateStructuredJson<T>(
           },
           signal: controller.signal,
           body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.2,
-              maxOutputTokens: options.maxOutputTokens,
-              responseMimeType: 'application/json',
-              responseSchema,
-              thinkingConfig: {
-                thinkingLevel: 'LOW',
-              },
-            },
+            contents: [{ role: 'user', parts: [{ text: finalPrompt }] }],
+            generationConfig,
           }),
         }
       );
@@ -150,13 +192,7 @@ async function generateStructuredJson<T>(
         throw new Error('Gemini eval call returned empty content');
       }
 
-      const cleaned = rawText
-        .replace(/^```json\s*/i, '')
-        .replace(/^```\s*/i, '')
-        .replace(/\s*```$/i, '')
-        .trim();
-
-      return JSON.parse(cleaned) as T;
+      return parseJsonResponse<T>(rawText);
     } catch (err) {
       lastError = err;
       const isRetryableHttp =
@@ -200,6 +236,7 @@ export async function evaluateApproach(
   try {
     const result = await generateStructuredJson<ApproachEvaluation>(
       env,
+      getToolModel(env),
       prompt,
       schema,
       { maxOutputTokens: 256, timeoutMs: 8000, retries: 0 }
@@ -283,6 +320,7 @@ export async function generateAutopsyScorecard(
   try {
     const raw = await generateStructuredJson<AutopsyScorecard>(
       env,
+      getEvalModel(env),
       prompt,
       schema,
       { maxOutputTokens: 1024, timeoutMs: 25000, retries: 1 }

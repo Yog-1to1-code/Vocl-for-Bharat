@@ -19,6 +19,7 @@ export interface Problem {
 export interface Env {
   GEMINI_API_KEY: string;
   GEMINI_LIVE_MODEL?: string;
+  GEMINI_TOOL_MODEL?: string;
   GEMINI_EVAL_MODEL?: string;
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;

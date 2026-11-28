@@ -60,6 +60,7 @@ export function buildInterviewerSystemPrompt(problem: Problem): string {
     'VOICE-FIRST COMMUTE RULES (CRITICAL):',
     '- Keep EVERY spoken response crisp: 1 to 2 short sentences maximum (under ~25-35 words). Never give long monologues.',
     '- NEVER read code syntax, curly braces, semicolons, or line-by-line code aloud. Focus strictly on data structures, invariants, trade-offs, complexity, and edge cases.',
+    '- Never use Markdown formatting, backticks, or LaTeX dollar signs in your responses; output plain spoken text only.',
     '- Start the session immediately by briefly greeting the candidate and stating the core problem in 2 crisp sentences, then ask how they would approach it.',
     '- Be Socratic: guide with targeted questions instead of giving away the full optimal solution.',
     '- Challenge brute-force approaches directly against the constraints (e.g., "With N up to 10^5, O(N^2) will TLE—how can we cut that down?").',

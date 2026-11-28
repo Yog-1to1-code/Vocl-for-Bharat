@@ -172,6 +172,12 @@ public class GeminiLiveSocket {
         );
     }
 
+    public void sendResumePrompt() {
+        sendClientText(
+                "I just resumed the interview after a short pause. Acknowledge briefly in 1 short sentence and prompt me from where we left off."
+        );
+    }
+
     private void sendClientText(String text) {
         if (webSocket == null || closed.get()) return;
         try {
@@ -194,11 +200,12 @@ public class GeminiLiveSocket {
             JSONObject root = new JSONObject(raw);
 
             if (root.has("setupComplete") && setupDone.compareAndSet(false, true)) {
-                listener.onReady();
                 listener.onStateChange(Models.LiveSessionState.LISTENING);
+                // Send opening prompt BEFORE starting mic capture so room noise doesn't interrupt greeting
                 sendClientText(
-                        "Hello, I am ready to start the interview drill. Please introduce the problem briefly."
+                        "Start the interview now. Greet me briefly in 1 sentence and state the problem clearly."
                 );
+                listener.onReady();
                 return;
             }
 

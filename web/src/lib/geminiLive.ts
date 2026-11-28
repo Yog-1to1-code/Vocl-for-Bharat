@@ -20,6 +20,27 @@ const GEMINI_LIVE_WS_BASE =
 const MAX_WS_BUFFERED_BYTES = 64 * 1024; // 64 KB backpressure guard
 const MAX_RECONNECT_ATTEMPTS = 4;
 
+export function formatCaption(text: string): string {
+  return text
+    .replace(/\$\$([\s\S]*?)\$\$/g, '$1')
+    .replace(/\$([^$]+)\$/g, '$1')
+    .replace(/\$/g, '')
+    .replace(/\\leq?/g, '<=')
+    .replace(/\\geq?/g, '>=')
+    .replace(/\\times/g, 'x')
+    .replace(/\\log/g, 'log')
+    .replace(/\\cdot/g, '*')
+    .replace(/\\neq/g, '!=')
+    .replace(/\\approx/g, '~')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/`/g, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let binary = '';
@@ -86,6 +107,8 @@ export class GeminiLiveClient {
   private isMuted = false;
   private isPaused = false;
   private closed = false;
+  private micTransmissionOpen = false;
+  private micGateTimer: number | null = null;
   private hasDeliveredFirstAudio = false;
   private currentCaption = '';
   private captionTurnEnded = false;
@@ -198,10 +221,14 @@ export class GeminiLiveClient {
               this.isPaused ? 'paused' : 'listening'
             );
             if (!isResume) {
-              // Immediately trigger Gemini's spoken opening (not added to user transcript)
+              // Keep mic gated while sending opening prompt so room noise never interrupts greeting
+              this.micTransmissionOpen = false;
               this.sendClientText(
                 'Start the interview now. Greet me briefly in 1 sentence and state the problem clearly.'
               );
+              this.openMicGateSoon(450);
+            } else {
+              this.micTransmissionOpen = true;
             }
             resolve();
             return;
@@ -306,7 +333,13 @@ export class GeminiLiveClient {
     this.workletNode.port.onmessage = (
       event: MessageEvent<{ pcmBuffer: ArrayBuffer; level: number }>
     ) => {
-      if (this.closed || this.isMuted || this.isPaused || this.reconnecting) {
+      if (
+        this.closed ||
+        this.isMuted ||
+        this.isPaused ||
+        this.reconnecting ||
+        !this.micTransmissionOpen
+      ) {
         if (!this.isModelSpeaking) {
           this.callbacks.onAmplitude(0);
         }
@@ -542,6 +575,18 @@ export class GeminiLiveClient {
     this.callbacks.onAmplitude(0);
   }
 
+  private openMicGateSoon(delayMs: number): void {
+    if (this.micGateTimer !== null) {
+      window.clearTimeout(this.micGateTimer);
+    }
+    this.micGateTimer = window.setTimeout(() => {
+      this.micGateTimer = null;
+      if (!this.closed && !this.isPaused) {
+        this.micTransmissionOpen = true;
+      }
+    }, delayMs);
+  }
+
   private updateLiveCaption(chunk: string): void {
     const cleaned = chunk.replace(/\s+/g, ' ').trim();
     if (!cleaned) return;
@@ -553,7 +598,7 @@ export class GeminiLiveClient {
         ? `${this.currentCaption} ${cleaned}`.replace(/\s+/g, ' ').trim()
         : cleaned;
     }
-    this.callbacks.onCaptionUpdate(this.currentCaption);
+    this.callbacks.onCaptionUpdate(formatCaption(this.currentCaption));
   }
 
   private appendTranscript(role: 'user' | 'model', chunk: string): void {
@@ -590,6 +635,7 @@ export class GeminiLiveClient {
   setPaused(paused: boolean): void {
     this.isPaused = paused;
     if (paused) {
+      this.micTransmissionOpen = false;
       this.flushPlayback();
       this.recorder.pause();
       if (this.micMixGain) this.micMixGain.gain.value = 0;
@@ -611,7 +657,13 @@ export class GeminiLiveClient {
           track.enabled = !this.isMuted;
         }
       }
+      // Keep mic briefly gated while sending hidden resume turn so Gemini speaks first cleanly
+      this.micTransmissionOpen = false;
       this.callbacks.onStateChange('listening');
+      this.sendClientText(
+        'I just resumed the interview after a short pause. Acknowledge briefly in 1 short sentence and prompt me from where we left off.'
+      );
+      this.openMicGateSoon(350);
     }
   }
 
@@ -650,6 +702,11 @@ export class GeminiLiveClient {
    */
   teardownImmediately(): void {
     this.closed = true;
+    this.micTransmissionOpen = false;
+    if (this.micGateTimer !== null) {
+      window.clearTimeout(this.micGateTimer);
+      this.micGateTimer = null;
+    }
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

@@ -4,6 +4,7 @@ import {
   generateAutopsyScorecard,
   getEvalModel,
   getLiveModel,
+  getToolModel,
   mintEphemeralToken,
 } from './gemini';
 import { getProblemById, PROBLEMS } from './problems';
@@ -387,6 +388,7 @@ export default {
           {
             ok: true,
             liveModel: getLiveModel(env),
+            toolModel: getToolModel(env),
             evalModel: getEvalModel(env),
           },
           200,

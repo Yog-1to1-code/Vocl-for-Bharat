@@ -131,7 +131,7 @@ public class LiveInterviewActivity extends AppCompatActivity
         tvStateCaption.setText(caption);
 
         if (snap.liveCaption != null && !snap.liveCaption.isEmpty()) {
-            tvLiveCaption.setText(snap.liveCaption);
+            tvLiveCaption.setText(formatCaption(snap.liveCaption));
         }
 
         btnMuteMic.setImageResource(snap.muted ? R.drawable.ic_mic_off : R.drawable.ic_mic_white);
@@ -164,5 +164,27 @@ public class LiveInterviewActivity extends AppCompatActivity
                 finish();
             } catch (Exception ignored) {}
         }
+    }
+
+    private static String formatCaption(String text) {
+        if (text == null) return "";
+        return text
+                .replaceAll("\\$\\$([\\s\\S]*?)\\$\\$", "$1")
+                .replaceAll("\\$([^$]+)\\$", "$1")
+                .replace("$", "")
+                .replaceAll("\\\\leq?", "<=")
+                .replaceAll("\\\\geq?", ">=")
+                .replaceAll("\\\\times", "x")
+                .replaceAll("\\\\log", "log")
+                .replaceAll("\\\\cdot", "*")
+                .replaceAll("\\\\neq", "!=")
+                .replaceAll("\\\\approx", "~")
+                .replaceAll("`([^`]*)`", "$1")
+                .replace("`", "")
+                .replaceAll("\\*\\*([^*]+)\\*\\*", "$1")
+                .replaceAll("__([^_]+)__", "$1")
+                .replaceAll("\\*([^*]+)\\*", "$1")
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 }
