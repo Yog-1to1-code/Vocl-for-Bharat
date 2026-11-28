@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Download, Headphones, User } from 'lucide-react';
 import { AutopsyScorecard } from './components/AutopsyScorecard';
 import { DrillBrowser } from './components/DrillBrowser';
@@ -26,6 +26,7 @@ import type {
   LiveSessionState,
   Problem,
   StartSessionResponse,
+  TranscriptTurn,
 } from './types';
 
 type Tab = 'drills' | 'grades' | 'profile';
@@ -48,12 +49,15 @@ export function App() {
   const [ending, setEnding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [sessionState, setSessionState] = useState<LiveSessionState>('connecting');
+  const [sessionState, setSessionState] =
+    useState<LiveSessionState>('connecting');
   const [amplitude, setAmplitude] = useState(0);
   const [muted, setMuted] = useState(false);
 
   const [scorecard, setScorecard] = useState<ScorecardData | null>(null);
   const [finalDurationSec, setFinalDurationSec] = useState(0);
+  const [finalTranscript, setFinalTranscript] = useState<TranscriptTurn[]>([]);
+  const [finalAudioUploaded, setFinalAudioUploaded] = useState(false);
 
   const sessionMetaRef = useRef<StartSessionResponse | null>(null);
   const liveClientRef = useRef<GeminiLiveClient | null>(null);
@@ -81,6 +85,25 @@ export function App() {
     };
   }, []);
 
+  const sidebarSummary = useMemo(() => {
+    const count = savedSessions.length;
+    const avg =
+      count > 0
+        ? Math.round(
+            (savedSessions.reduce(
+              (acc, s) => acc + s.scorecard.overallScore,
+              0
+            ) /
+              count) *
+              10
+          ) / 10
+        : null;
+    const mins = Math.round(
+      savedSessions.reduce((acc, s) => acc + s.durationSec, 0) / 60
+    );
+    return { count, avg, mins };
+  }, [savedSessions]);
+
   const handleSelectProblem = useCallback((problem: Problem) => {
     setSelectedProblem(problem);
     setError(null);
@@ -91,6 +114,8 @@ export function App() {
     setSelectedProblem(record.problem);
     setScorecard(record.scorecard);
     setFinalDurationSec(record.durationSec);
+    setFinalTranscript(record.transcript ?? []);
+    setFinalAudioUploaded(Boolean(record.audioUploaded));
     setScreen('autopsy');
   }, []);
 
@@ -188,10 +213,14 @@ export function App() {
           scorecard: graded,
           durationSec,
           completedAt: new Date().toISOString(),
+          transcript: result.transcript,
+          audioUploaded: result.audioUploaded,
         });
         setSavedSessions(updatedHistory);
 
         setFinalDurationSec(durationSec);
+        setFinalTranscript(result.transcript);
+        setFinalAudioUploaded(result.audioUploaded);
         setScorecard(graded);
         setScreen('autopsy');
       } catch (err) {
@@ -213,6 +242,28 @@ export function App() {
     setScreen('tabs');
   }, []);
 
+  const handleRetryDrill = useCallback(() => {
+    if (!selectedProblem) return;
+    setScorecard(null);
+    setError(null);
+    setScreen('brief');
+  }, [selectedProblem]);
+
+  const handleNextDrill = useCallback(() => {
+    if (problems.length === 0) {
+      handleBackToDrills();
+      return;
+    }
+    const idx = selectedProblem
+      ? problems.findIndex((p) => p.id === selectedProblem.id)
+      : -1;
+    const nextProblem = problems[(idx + 1) % problems.length];
+    setScorecard(null);
+    setError(null);
+    setSelectedProblem(nextProblem);
+    setScreen('brief');
+  }, [problems, selectedProblem, handleBackToDrills]);
+
   const handleSaveJudgeCode = useCallback((code: string) => {
     setStoredJudgeCode(code);
     setJudgeCode(code.trim());
@@ -221,6 +272,12 @@ export function App() {
   const handleClearHistory = useCallback(() => {
     clearSavedSessions();
     setSavedSessions([]);
+  }, []);
+
+  const navigateTab = useCallback((tab: Tab) => {
+    setActiveTab(tab);
+    setScreen('tabs');
+    setError(null);
   }, []);
 
   if (screen === 'call' && selectedProblem) {
@@ -240,71 +297,133 @@ export function App() {
   }
 
   return (
-    <div className="app-frame">
-      {screen === 'tabs' && (
-        <nav className="desktop-topbar" aria-label="Primary navigation">
-          <div className="desktop-topbar-inner">
+    <div className="app-shell">
+      {/* Desktop Fixed Left Sidebar (>= 1024px) */}
+      <aside className="desktop-sidebar" aria-label="Primary navigation">
+        <div className="sidebar-top">
+          <button
+            type="button"
+            className="sidebar-brand"
+            onClick={() => navigateTab('drills')}
+          >
+            <span className="brand-mark-sm">
+              <img
+                src="/vocl-mark.svg"
+                alt="Vocl"
+                className="brand-mark-img"
+              />
+            </span>
+            <div>
+              <span className="nav-brand-name">Vocl</span>
+              <span className="sidebar-brand-tag mono">BUILD FOR BHARAT</span>
+            </div>
+          </button>
+
+          <nav className="sidebar-nav" role="tablist">
             <button
               type="button"
-              className="nav-brand-btn"
-              onClick={() => setActiveTab('drills')}
+              role="tab"
+              aria-selected={screen === 'tabs' && activeTab === 'drills'}
+              className={`sidebar-nav-item ${
+                screen === 'tabs' && activeTab === 'drills' ? 'active' : ''
+              }`}
+              onClick={() => navigateTab('drills')}
             >
-              <span className="brand-mark-sm">
-                <img
-                  src="/vocl-mark.svg"
-                  alt="Vocl"
-                  className="brand-mark-img"
-                />
-              </span>
-              <span className="nav-brand-name">Vocl</span>
+              <Headphones size={18} />
+              <span>Drills</span>
+              <span className="sidebar-pill mono">{problems.length}</span>
             </button>
 
-            <div className="desktop-segmented" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'drills'}
-                className={`seg-btn ${activeTab === 'drills' ? 'active' : ''}`}
-                onClick={() => setActiveTab('drills')}
-              >
-                <Headphones size={15} />
-                Drills
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'grades'}
-                className={`seg-btn ${activeTab === 'grades' ? 'active' : ''}`}
-                onClick={() => setActiveTab('grades')}
-              >
-                <Award size={15} />
-                Grades
-                {savedSessions.length > 0 && (
-                  <span className="seg-count mono">{savedSessions.length}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'profile'}
-                className={`seg-btn ${activeTab === 'profile' ? 'active' : ''}`}
-                onClick={() => setActiveTab('profile')}
-              >
-                <User size={15} />
-                Profile
-              </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={screen === 'tabs' && activeTab === 'grades'}
+              className={`sidebar-nav-item ${
+                screen === 'tabs' && activeTab === 'grades' ? 'active' : ''
+              }`}
+              onClick={() => navigateTab('grades')}
+            >
+              <Award size={18} />
+              <span>Grades</span>
+              {savedSessions.length > 0 && (
+                <span className="sidebar-pill sidebar-pill-green mono">
+                  {savedSessions.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={screen === 'tabs' && activeTab === 'profile'}
+              className={`sidebar-nav-item ${
+                screen === 'tabs' && activeTab === 'profile' ? 'active' : ''
+              }`}
+              onClick={() => navigateTab('profile')}
+            >
+              <User size={18} />
+              <span>Profile</span>
+            </button>
+          </nav>
+        </div>
+
+        <div className="sidebar-summary-card">
+          <span className="section-label mono">SESSION SUMMARY</span>
+          <div className="sidebar-stats-row mono">
+            <div>
+              <strong>{sidebarSummary.count}</strong>
+              <span>Drills</span>
+            </div>
+            <div>
+              <strong className="tone-good">
+                {sidebarSummary.avg !== null ? `${sidebarSummary.avg}` : '—'}
+              </strong>
+              <span>Avg /10</span>
+            </div>
+            <div>
+              <strong>{sidebarSummary.mins}m</strong>
+              <span>Spoken</span>
             </div>
           </div>
-        </nav>
+        </div>
+      </aside>
+
+      {/* Mobile Top Brand Header (< 1024px, shown on tab views) */}
+      {screen === 'tabs' && (
+        <header className="mobile-top-header">
+          <button
+            type="button"
+            className="nav-brand-btn"
+            onClick={() => navigateTab('drills')}
+          >
+            <span className="brand-mark-sm">
+              <img
+                src="/vocl-mark.svg"
+                alt="Vocl"
+                className="brand-mark-img"
+              />
+            </span>
+            <span className="nav-brand-name">Vocl</span>
+          </button>
+          <span className="pill-badge mono">
+            <span className="live-dot" />
+            VOICE READY
+          </span>
+        </header>
       )}
 
-      <div className={screen === 'tabs' ? 'tab-body-pad' : ''}>
+      {/* Main Content Area */}
+      <div className={`app-main ${screen === 'tabs' ? 'has-mobile-nav' : ''}`}>
         {screen === 'autopsy' && selectedProblem && scorecard ? (
           <AutopsyScorecard
             problem={selectedProblem}
             scorecard={scorecard}
             durationSec={finalDurationSec}
-            onTryAnother={handleBackToDrills}
+            transcript={finalTranscript}
+            audioUploaded={finalAudioUploaded}
+            onBackToDrills={handleBackToDrills}
+            onRetryDrill={handleRetryDrill}
+            onNextDrill={handleNextDrill}
           />
         ) : screen === 'brief' && selectedProblem ? (
           <ProblemBrief
@@ -321,7 +440,7 @@ export function App() {
           <GradesView
             sessions={savedSessions}
             onOpenSession={handleOpenSavedSession}
-            onGoToDrills={() => setActiveTab('drills')}
+            onGoToDrills={() => navigateTab('drills')}
           />
         ) : activeTab === 'profile' ? (
           <ProfileView
@@ -351,13 +470,13 @@ export function App() {
         <span>Get Android APK</span>
       </a>
 
-      {/* Mobile Bottom 3-Tab Navigation Bar */}
+      {/* Mobile Bottom 3-Tab Navigation Bar (< 1024px) */}
       {screen === 'tabs' && (
         <nav className="mobile-bottom-nav" aria-label="Bottom navigation">
           <button
             type="button"
             className={`mob-tab ${activeTab === 'drills' ? 'active' : ''}`}
-            onClick={() => setActiveTab('drills')}
+            onClick={() => navigateTab('drills')}
           >
             <Headphones size={20} />
             <span className="mob-tab-dot" />
@@ -366,7 +485,7 @@ export function App() {
           <button
             type="button"
             className={`mob-tab ${activeTab === 'grades' ? 'active' : ''}`}
-            onClick={() => setActiveTab('grades')}
+            onClick={() => navigateTab('grades')}
           >
             <Award size={20} />
             <span className="mob-tab-dot" />
@@ -375,7 +494,7 @@ export function App() {
           <button
             type="button"
             className={`mob-tab ${activeTab === 'profile' ? 'active' : ''}`}
-            onClick={() => setActiveTab('profile')}
+            onClick={() => navigateTab('profile')}
           >
             <User size={20} />
             <span className="mob-tab-dot" />

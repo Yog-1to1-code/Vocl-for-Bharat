@@ -1,4 +1,4 @@
-import { ChevronRight, Clock, Award } from 'lucide-react';
+import { Award, ChevronRight, Clock } from 'lucide-react';
 import type { SavedSessionRecord } from '../lib/storage';
 
 interface GradesViewProps {
@@ -27,8 +27,8 @@ function formatDate(iso: string): string {
 }
 
 function scoreColorClass(score: number): string {
-  if (score >= 7.5) return 'tone-good';
-  if (score >= 4.5) return 'tone-warn';
+  if (score >= 7) return 'tone-good';
+  if (score >= 4) return 'tone-warn';
   return 'tone-bad';
 }
 
@@ -46,13 +46,13 @@ export function GradesView({
         ) / 10
       : 0;
 
-  const bestScore =
-    sessions.length > 0
-      ? Math.max(...sessions.map((s) => s.scorecard.overallScore))
-      : 0;
+  const totalMin =
+    Math.round(
+      (sessions.reduce((acc, s) => acc + s.durationSec, 0) / 60) * 10
+    ) / 10;
 
   return (
-    <div className="page-shell">
+    <div className="workspace-container">
       <header className="view-hero-header">
         <div>
           <h1 className="view-title">Your grades</h1>
@@ -81,63 +81,71 @@ export function GradesView({
         </section>
       ) : (
         <>
-          <section className="stats-strip">
-            <div className="metric-box">
-              <span className="metric-label mono">AVG SCORE</span>
-              <span className={`metric-val mono ${scoreColorClass(avgScore)}`}>
+          <section className="kpi-grid">
+            <div className="kpi-card">
+              <span className="metric-label mono">TOTAL DRILLS</span>
+              <span className="kpi-value mono">{sessions.length}</span>
+            </div>
+            <div className="kpi-card kpi-card-green">
+              <span className="metric-label mono">AVERAGE SCORE</span>
+              <span className={`kpi-value mono ${scoreColorClass(avgScore)}`}>
                 {avgScore}/10
               </span>
             </div>
-            <div className="metric-box metric-box-green">
-              <span className="metric-label mono">BEST</span>
-              <span className="metric-val mono">{bestScore}/10</span>
-            </div>
-            <div className="metric-box">
-              <span className="metric-label mono">COMPLETED</span>
-              <span className="metric-val mono">{sessions.length}</span>
+            <div className="kpi-card">
+              <span className="metric-label mono">PRACTICE TIME</span>
+              <span className="kpi-value mono">{totalMin} min</span>
             </div>
           </section>
 
-          <section className="drill-list-card">
+          <section className="grades-table-card">
+            <div className="grades-table-header mono">
+              <span>DRILL</span>
+              <span>COMPLEXITY</span>
+              <span>DURATION</span>
+              <span>SCORE</span>
+              <span />
+            </div>
+
             {sessions.map((record) => (
               <button
                 key={record.id}
                 type="button"
-                className="grade-row"
+                className="grades-table-row"
                 onClick={() => onOpenSession(record)}
               >
-                <div className="grade-row-main">
-                  <div className="grade-row-top">
-                    <h2 className="drill-title">{record.problem.title}</h2>
-                    <span
-                      className={`grade-score-pill mono ${scoreColorClass(
-                        record.scorecard.overallScore
-                      )}`}
-                    >
-                      {record.scorecard.overallScore}/10
-                    </span>
-                  </div>
-
+                <div className="grades-col-title">
+                  <span className="drill-title">{record.problem.title}</span>
                   <div className="drill-meta-strip">
                     <span className="tag-chip">{record.problem.category}</span>
-                    <span className="time-meta mono">
-                      <Clock size={11} /> {formatDuration(record.durationSec)}
-                    </span>
                     <span className="sub-tag mono">
                       {formatDate(record.completedAt)}
                     </span>
                   </div>
-
-                  <div className="grade-complexity-line mono">
-                    <span>Yours: {record.scorecard.userComplexity}</span>
-                    <span className="sep">·</span>
-                    <span className="opt-text">
-                      Target: {record.scorecard.optimalComplexity}
-                    </span>
-                  </div>
                 </div>
 
-                <ChevronRight size={18} className="muted-icon" />
+                <div className="grades-col-complexity mono">
+                  <span>{record.scorecard.userComplexity}</span>
+                  <span className="opt-text">
+                    Target: {record.scorecard.optimalComplexity}
+                  </span>
+                </div>
+
+                <div className="grades-col-duration mono">
+                  <Clock size={12} /> {formatDuration(record.durationSec)}
+                </div>
+
+                <div className="grades-col-score">
+                  <span
+                    className={`grade-score-pill mono ${scoreColorClass(
+                      record.scorecard.overallScore
+                    )}`}
+                  >
+                    {record.scorecard.overallScore}/10
+                  </span>
+                </div>
+
+                <ChevronRight size={17} className="muted-icon grades-col-arrow" />
               </button>
             ))}
           </section>

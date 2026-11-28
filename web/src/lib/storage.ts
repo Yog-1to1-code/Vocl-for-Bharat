@@ -1,4 +1,4 @@
-import type { Problem, AutopsyScorecard } from '../types';
+import type { AutopsyScorecard, Problem, TranscriptTurn } from '../types';
 
 export interface SavedSessionRecord {
   id: string;
@@ -6,6 +6,8 @@ export interface SavedSessionRecord {
   scorecard: AutopsyScorecard;
   durationSec: number;
   completedAt: string;
+  transcript?: TranscriptTurn[];
+  audioUploaded?: boolean;
 }
 
 const SESSIONS_KEY = 'vocl_hackathon_sessions_v1';
@@ -22,9 +24,14 @@ export function loadSavedSessions(): SavedSessionRecord[] {
   }
 }
 
-export function saveCompletedSession(record: SavedSessionRecord): SavedSessionRecord[] {
+export function saveCompletedSession(
+  record: SavedSessionRecord
+): SavedSessionRecord[] {
   const existing = loadSavedSessions();
-  const next = [record, ...existing.filter((item) => item.id !== record.id)].slice(0, 50);
+  const next = [record, ...existing.filter((item) => item.id !== record.id)].slice(
+    0,
+    50
+  );
   try {
     localStorage.setItem(SESSIONS_KEY, JSON.stringify(next));
   } catch {

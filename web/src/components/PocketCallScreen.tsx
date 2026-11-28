@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
+  BookOpen,
   Lightbulb,
   Loader2,
   Lock,
   Mic,
   MicOff,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react';
 import type { LiveSessionState, Problem } from '../types';
 
@@ -49,7 +52,7 @@ export function PocketCallScreen({
   onEndAndGrade,
 }: PocketCallScreenProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [showBrief, setShowBrief] = useState(false);
+  const [showRefPanel, setShowRefPanel] = useState(false);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -64,113 +67,154 @@ export function PocketCallScreen({
   const innerScale = 1 + clampedAmp * 0.16;
 
   return (
-    <div className="pocket-canvas">
-      <header className="pocket-header">
-        <button
-          type="button"
-          className="brief-toggle-row"
-          onClick={() => setShowBrief((v) => !v)}
-        >
-          <span className="pocket-title">{problem.title}</span>
-          <span className="brief-mini-badge mono">
-            {showBrief ? 'BRIEF ▴' : 'BRIEF ▾'}
-          </span>
-        </button>
+    <div className={`pocket-layout ${showRefPanel ? 'has-ref-panel' : ''}`}>
+      <div className="pocket-canvas">
+        <header className="pocket-header">
+          <div className="pocket-header-top">
+            <span className="pocket-title">{problem.title}</span>
+            <button
+              type="button"
+              className="ref-toggle-btn mono"
+              onClick={() => setShowRefPanel((v) => !v)}
+            >
+              {showRefPanel ? (
+                <PanelRightClose size={14} />
+              ) : (
+                <PanelRightOpen size={14} />
+              )}
+              <span>{showRefPanel ? 'HIDE BRIEF' : 'BRIEF'}</span>
+            </button>
+          </div>
 
-        <div className="pocket-timer mono" aria-live="off">
-          {formatTimer(elapsedSec)}
-        </div>
+          <div className="pocket-timer mono" aria-live="off">
+            {formatTimer(elapsedSec)}
+          </div>
 
-        <div className="pocket-substatus mono">IN CONVERSATION</div>
+          <div className="pocket-substatus mono">IN CONVERSATION</div>
 
-        {showBrief && (
-          <div className="inline-brief-card">
-            <p className="inline-brief-text">{problem.prompt}</p>
-            <div className="inline-brief-constraints mono">
-              {problem.constraints.join(' · ')}
+          {/* Mobile-only inline brief drawer */}
+          {showRefPanel && (
+            <div className="inline-brief-card mobile-only-brief">
+              <p className="inline-brief-text">{problem.prompt}</p>
+              <div className="inline-brief-constraints mono">
+                {problem.constraints.map((c) => (
+                  <div key={c}>• {c}</div>
+                ))}
+              </div>
+            </div>
+          )}
+        </header>
+
+        <main className="pocket-center">
+          <div className={`ring-stage ${meta.colorClass}`}>
+            <div
+              className="audio-ring ring-outer"
+              style={{ transform: `scale(${outerScale.toFixed(3)})` }}
+            />
+            <div
+              className="audio-ring ring-mid"
+              style={{ transform: `scale(${innerScale.toFixed(3)})` }}
+            />
+            <div className="audio-core">
+              <img src="/vocl-mark.svg" alt="Vocl" className="orb-brand-mark" />
             </div>
           </div>
-        )}
-      </header>
 
-      <main className="pocket-center">
-        <div className={`ring-stage ${meta.colorClass}`}>
-          <div
-            className="audio-ring ring-outer"
-            style={{ transform: `scale(${outerScale.toFixed(3)})` }}
-          />
-          <div
-            className="audio-ring ring-mid"
-            style={{ transform: `scale(${innerScale.toFixed(3)})` }}
-          />
-          <div className="audio-core">
-            <img src="/vocl-mark.svg" alt="Vocl" className="orb-brand-mark" />
+          <div className={`state-caption mono ${meta.colorClass}`}>
+            <span className="status-dot" />
+            {muted && sessionState === 'listening' ? 'MUTED' : meta.label}
           </div>
-        </div>
 
-        <div className={`state-caption mono ${meta.colorClass}`}>
-          <span className="status-dot" />
-          {muted && sessionState === 'listening' ? 'MUTED' : meta.label}
-        </div>
+          <p className="pocket-quote">
+            “Walk through your approach out loud in English or Hinglish.”
+          </p>
 
-        <p className="pocket-quote">
-          “Walk through your approach out loud in English or Hinglish.”
-        </p>
+          {error && <div className="error-banner compact-error">{error}</div>}
+        </main>
 
-        {error && <div className="error-banner compact-error">{error}</div>}
-      </main>
-
-      <footer className="pocket-bottom-dock">
-        <div className="pocket-info-card">
-          <div className="lock-badge">
-            <Lock size={16} />
+        <footer className="pocket-bottom-dock">
+          <div className="pocket-info-card">
+            <div className="lock-badge">
+              <Lock size={16} />
+            </div>
+            <div className="pocket-info-copy">
+              <strong>Hands-free voice session active.</strong>
+              <span>
+                Interrupt anytime. Use the Android APK for locked-screen Pocket
+                Mode.
+              </span>
+            </div>
           </div>
-          <div className="pocket-info-copy">
-            <strong>Hands-free voice session active.</strong>
-            <span>Interrupt anytime. Use Android APK for locked-screen Pocket Mode.</span>
+
+          <div className="pocket-controls-bar">
+            <button
+              type="button"
+              className={`icon-square-btn ${muted ? 'btn-muted' : ''}`}
+              onClick={onToggleMute}
+              disabled={ending}
+              title={muted ? 'Unmute microphone' : 'Mute microphone'}
+              aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
+            >
+              {muted ? <MicOff size={21} /> : <Mic size={21} />}
+            </button>
+
+            <button
+              type="button"
+              className="icon-square-btn"
+              onClick={onAskHint}
+              disabled={ending || sessionState === 'connecting'}
+              title="Ask Socratic Hint"
+              aria-label="Ask Socratic Hint"
+            >
+              <Lightbulb size={21} />
+            </button>
+
+            <button
+              type="button"
+              className="end-grade-btn"
+              onClick={() => onEndAndGrade(elapsedSec)}
+              disabled={ending}
+            >
+              {ending ? (
+                <>
+                  <Loader2 size={18} className="spin" />
+                  Grading Autopsy...
+                </>
+              ) : (
+                'End & grade'
+              )}
+            </button>
           </div>
-        </div>
+        </footer>
+      </div>
 
-        <div className="pocket-controls-bar">
-          <button
-            type="button"
-            className={`icon-square-btn ${muted ? 'btn-muted' : ''}`}
-            onClick={onToggleMute}
-            disabled={ending}
-            title={muted ? 'Unmute microphone' : 'Mute microphone'}
-            aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
-          >
-            {muted ? <MicOff size={21} /> : <Mic size={21} />}
-          </button>
+      {/* Desktop Optional Right-Side Problem Reference Panel */}
+      {showRefPanel && (
+        <aside className="pocket-ref-sidebar" aria-label="Problem reference">
+          <div className="ref-sidebar-head">
+            <span className="section-label mono">
+              <BookOpen size={13} /> PROBLEM REFERENCE
+            </span>
+            <span
+              className={`diff-badge-xs mono diff-pill-${problem.difficulty.toLowerCase()}`}
+            >
+              {problem.difficulty.toUpperCase()}
+            </span>
+          </div>
 
-          <button
-            type="button"
-            className="icon-square-btn"
-            onClick={onAskHint}
-            disabled={ending || sessionState === 'connecting'}
-            title="Ask Socratic Hint"
-            aria-label="Ask Socratic Hint"
-          >
-            <Lightbulb size={21} />
-          </button>
+          <h2 className="ref-sidebar-title">{problem.title}</h2>
+          <p className="ref-sidebar-prompt">{problem.prompt}</p>
 
-          <button
-            type="button"
-            className="end-grade-btn"
-            onClick={() => onEndAndGrade(elapsedSec)}
-            disabled={ending}
-          >
-            {ending ? (
-              <>
-                <Loader2 size={18} className="spin" />
-                Grading Autopsy...
-              </>
-            ) : (
-              'End & grade'
-            )}
-          </button>
-        </div>
-      </footer>
+          <div className="ref-sidebar-section">
+            <span className="section-label mono">CONSTRAINTS</span>
+            <div className="inner-code-box mono">
+              {problem.constraints.map((c) => (
+                <div key={c}>• {c}</div>
+              ))}
+            </div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

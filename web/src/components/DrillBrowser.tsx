@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronRight, Search } from 'lucide-react';
+import { ArrowUpRight, Clock, Search } from 'lucide-react';
 import type { Problem, ProblemCategory, ProblemDifficulty } from '../types';
 
 interface DrillBrowserProps {
@@ -48,30 +48,47 @@ export function DrillBrowser({
   }, [problems, query, category, difficulty]);
 
   return (
-    <div className="page-shell">
+    <div className="workspace-container">
       <header className="view-hero-header">
         <div>
           <h1 className="view-title">Interview drills</h1>
           <p className="view-subtitle">
-            Hands-free Socratic practice · Indian English &amp; Hinglish
+            Hands-free Socratic voice practice · Indian English &amp; Hinglish
           </p>
         </div>
         <span className="pill-badge mono">
           <span className="live-dot" />
-          {problems.length} DRILLS
+          {filtered.length} / {problems.length} DRILLS
         </span>
       </header>
 
-      <section className="controls-stack" aria-label="Filter drills">
-        <div className="search-box">
-          <Search size={17} className="search-icon" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search DSA, UPI Ledger, K8s OOM, ACID..."
-            aria-label="Search interview drills"
-          />
+      <section className="toolbar-card" aria-label="Filter drills">
+        <div className="toolbar-top-row">
+          <div className="search-box toolbar-search">
+            <Search size={17} className="search-icon" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search DSA, UPI Ledger, K8s OOM, ACID..."
+              aria-label="Search interview drills"
+            />
+          </div>
+
+          <div className="difficulty-row" aria-label="Difficulty filter">
+            {DIFFICULTIES.map((diff) => (
+              <button
+                key={diff}
+                type="button"
+                className={`diff-pill mono ${
+                  difficulty === diff ? 'active' : ''
+                }`}
+                onClick={() => setDifficulty(diff)}
+              >
+                {diff === 'All' ? 'ALL' : diff.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="filter-row" role="tablist" aria-label="Category filter">
@@ -88,57 +105,47 @@ export function DrillBrowser({
             </button>
           ))}
         </div>
-
-        <div className="difficulty-row" aria-label="Difficulty filter">
-          {DIFFICULTIES.map((diff) => (
-            <button
-              key={diff}
-              type="button"
-              className={`diff-pill mono ${difficulty === diff ? 'active' : ''} ${
-                diff !== 'All' ? `diff-${diff.toLowerCase()}` : ''
-              }`}
-              onClick={() => setDifficulty(diff)}
-            >
-              {diff === 'All' ? 'ANY DIFFICULTY' : diff.toUpperCase()}
-            </button>
-          ))}
-        </div>
       </section>
 
       {loading ? (
         <div className="empty-state">Loading interview drills...</div>
       ) : filtered.length === 0 ? (
         <div className="empty-state">
-          No drills match your filters. Try clearing the search query.
+          No drills match your filters. Try clearing your search query.
         </div>
       ) : (
-        <main className="drill-list-card">
+        <main className="drill-card-grid">
           {filtered.map((problem) => (
             <button
               key={problem.id}
               type="button"
-              className="drill-row"
+              className="drill-grid-card"
               onClick={() => onSelectProblem(problem)}
             >
-              <div className="drill-row-main">
-                <h2 className="drill-title">{problem.title}</h2>
-                <div className="drill-meta-strip">
-                  <span className="tag-chip">{problem.category}</span>
-                  <span className="time-meta mono">{problem.estimatedMinutes}m</span>
+              <div className="drill-card-head">
+                <span className="tag-chip">{problem.category}</span>
+                <span
+                  className={`diff-badge-xs mono diff-pill-${problem.difficulty.toLowerCase()}`}
+                >
+                  {problem.difficulty.toUpperCase()}
+                </span>
+              </div>
+
+              <h2 className="drill-grid-title">{problem.title}</h2>
+              <p className="drill-grid-excerpt">{problem.prompt}</p>
+
+              <div className="drill-grid-footer">
+                <div className="drill-grid-tags">
                   {problem.tags.slice(0, 2).map((tag) => (
-                    <span key={tag} className="sub-tag">
+                    <span key={tag} className="sub-tag-pill">
                       {tag}
                     </span>
                   ))}
                 </div>
-              </div>
-
-              <div className="drill-row-right">
-                <span
-                  className={`diff-indicator dot-${problem.difficulty.toLowerCase()}`}
-                  title={problem.difficulty}
-                />
-                <ChevronRight size={18} className="muted-icon" />
+                <span className="drill-grid-time mono">
+                  <Clock size={12} /> {problem.estimatedMinutes}m
+                  <ArrowUpRight size={14} className="card-arrow" />
+                </span>
               </div>
             </button>
           ))}

@@ -72,140 +72,149 @@ export function ProfileView({
   };
 
   return (
-    <div className="page-shell brief-shell">
+    <div className="workspace-container">
       <header className="view-hero-header">
         <div>
           <h1 className="view-title">Profile</h1>
           <p className="view-subtitle">
-            Local session analytics &amp; evaluator controls
+            Local practice analytics &amp; evaluator controls
           </p>
         </div>
       </header>
 
-      <section className="stats-strip">
-        <div className="metric-box">
-          <span className="metric-label mono">DRILLS</span>
-          <span className="metric-val mono">{stats.count}</span>
-        </div>
-        <div className="metric-box metric-box-green">
-          <span className="metric-label mono">AVG SCORE</span>
-          <span className="metric-val mono">
-            {stats.count > 0 ? `${stats.avgScore}/10` : '—'}
-          </span>
-        </div>
-        <div className="metric-box">
-          <span className="metric-label mono">PRACTICE</span>
-          <span className="metric-val mono">{stats.totalMin}m</span>
-        </div>
-      </section>
+      <div className="profile-bento-grid">
+        {/* Left Column: Practice Stats + Category Breakdown */}
+        <div className="profile-col">
+          <section className="kpi-grid">
+            <div className="kpi-card">
+              <span className="metric-label mono">DRILLS</span>
+              <span className="kpi-value mono">{stats.count}</span>
+            </div>
+            <div className="kpi-card kpi-card-green">
+              <span className="metric-label mono">AVG SCORE</span>
+              <span className="kpi-value mono">
+                {stats.count > 0 ? `${stats.avgScore}/10` : '—'}
+              </span>
+            </div>
+            <div className="kpi-card">
+              <span className="metric-label mono">PRACTICE</span>
+              <span className="kpi-value mono">{stats.totalMin}m</span>
+            </div>
+          </section>
 
-      <section className="vocl-card">
-        <div className="vocl-card-head">
-          <span className="section-label mono">CATEGORY BREAKDOWN</span>
-          <span className="cat-green mono">{stats.count} TOTAL</span>
+          <section className="vocl-card">
+            <div className="vocl-card-head">
+              <span className="section-label mono">CATEGORY BREAKDOWN</span>
+              <span className="cat-green mono">{stats.count} TOTAL</span>
+            </div>
+
+            <div className="breakdown-list">
+              {stats.byCategory.map((item) => (
+                <div key={item.category} className="breakdown-row">
+                  <div className="breakdown-meta">
+                    <span>{item.category}</span>
+                    <span className="mono breakdown-num">
+                      {item.count} drill{item.count === 1 ? '' : 's'}
+                      {item.count > 0 ? ` · ${item.avg}/10` : ''}
+                    </span>
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill"
+                      style={{ width: `${item.pct}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
 
-        <div className="breakdown-list">
-          {stats.byCategory.map((item) => (
-            <div key={item.category} className="breakdown-row">
-              <div className="breakdown-meta">
-                <span>{item.category}</span>
-                <span className="mono breakdown-num">
-                  {item.count} drill{item.count === 1 ? '' : 's'}
-                  {item.count > 0 ? ` · ${item.avg}/10` : ''}
-                </span>
-              </div>
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{ width: `${item.pct}%` }}
+        {/* Right Column: Judge Access Code & Local Data Controls */}
+        <div className="profile-col">
+          <section className="vocl-card">
+            <div className="vocl-card-head">
+              <span className="section-label mono">JUDGE ACCESS CODE</span>
+              {judgeCode ? (
+                <span className="cat-green mono">● ACTIVE</span>
+              ) : (
+                <span className="time-meta mono">OPTIONAL</span>
+              )}
+            </div>
+
+            <p className="profile-helper">
+              Evaluators on shared Wi-Fi can enter the hackathon judge code to
+              bypass per-IP rate limits automatically on every drill.
+            </p>
+
+            <form className="judge-form" onSubmit={handleSaveCode}>
+              <div className="search-box judge-input-wrap">
+                <KeyRound size={16} className="search-icon" />
+                <input
+                  type="text"
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(e.target.value)}
+                  placeholder="e.g. SCALER2026"
+                  aria-label="Judge Access Code"
+                  autoComplete="off"
                 />
               </div>
+              <button type="submit" className="save-code-btn">
+                {savedFeedback ? (
+                  <>
+                    <Check size={15} />
+                    Saved
+                  </>
+                ) : (
+                  'Save'
+                )}
+              </button>
+            </form>
+          </section>
+
+          <section className="vocl-card">
+            <div className="vocl-card-head">
+              <span className="section-label mono">LOCAL DATA</span>
             </div>
-          ))}
-        </div>
-      </section>
+            <p className="profile-helper">
+              Completed Autopsy Scorecards and transcripts are cached locally in
+              this browser so you can review them anytime in the Grades tab.
+            </p>
 
-      <section className="vocl-card">
-        <div className="vocl-card-head">
-          <span className="section-label mono">JUDGE ACCESS CODE</span>
-          {judgeCode ? (
-            <span className="cat-green mono">● ACTIVE</span>
-          ) : (
-            <span className="time-meta mono">OPTIONAL</span>
-          )}
-        </div>
-
-        <p className="profile-helper">
-          Evaluators on shared Wi-Fi can enter the hackathon judge code to
-          bypass the hourly per-IP session limit.
-        </p>
-
-        <form className="judge-form" onSubmit={handleSaveCode}>
-          <div className="search-box judge-input-wrap">
-            <KeyRound size={16} className="search-icon" />
-            <input
-              type="text"
-              value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value)}
-              placeholder="e.g. SCALER2026"
-              aria-label="Judge Access Code"
-              autoComplete="off"
-            />
-          </div>
-          <button type="submit" className="save-code-btn">
-            {savedFeedback ? (
-              <>
-                <Check size={15} />
-                Saved
-              </>
+            {!confirmClear ? (
+              <button
+                type="button"
+                className="danger-outline-btn"
+                disabled={sessions.length === 0}
+                onClick={() => setConfirmClear(true)}
+              >
+                <Trash2 size={16} />
+                Clear Local History
+              </button>
             ) : (
-              'Save'
+              <div className="confirm-row">
+                <button
+                  type="button"
+                  className="end-grade-btn compact-danger"
+                  onClick={() => {
+                    onClearHistory();
+                    setConfirmClear(false);
+                  }}
+                >
+                  Confirm Clear ({sessions.length})
+                </button>
+                <button
+                  type="button"
+                  className="filter-pill"
+                  onClick={() => setConfirmClear(false)}
+                >
+                  Cancel
+                </button>
+              </div>
             )}
-          </button>
-        </form>
-      </section>
-
-      <section className="vocl-card">
-        <div className="vocl-card-head">
-          <span className="section-label mono">LOCAL HISTORY</span>
+          </section>
         </div>
-        <p className="profile-helper">
-          Completed Autopsy Scorecards are stored locally in this browser.
-        </p>
-
-        {!confirmClear ? (
-          <button
-            type="button"
-            className="danger-outline-btn"
-            disabled={sessions.length === 0}
-            onClick={() => setConfirmClear(true)}
-          >
-            <Trash2 size={16} />
-            Clear Local History
-          </button>
-        ) : (
-          <div className="confirm-row">
-            <button
-              type="button"
-              className="end-grade-btn compact-danger"
-              onClick={() => {
-                onClearHistory();
-                setConfirmClear(false);
-              }}
-            >
-              Confirm Clear ({sessions.length})
-            </button>
-            <button
-              type="button"
-              className="filter-pill"
-              onClick={() => setConfirmClear(false)}
-            >
-              Cancel
-            </button>
-          </div>
-        )}
-      </section>
+      </div>
     </div>
   );
 }
