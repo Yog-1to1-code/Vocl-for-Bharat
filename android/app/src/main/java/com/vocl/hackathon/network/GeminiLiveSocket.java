@@ -1,5 +1,6 @@
 package com.vocl.hackathon.network;
 
+import android.net.Uri;
 import android.util.Base64;
 
 import androidx.annotation.NonNull;
@@ -21,13 +22,22 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
+import okio.ByteString;
 
 /**
- * Direct OkHttp WebSocket client to Gemini Live v1beta using ephemeral access_token.
- * Streams 16 kHz PCM up, plays 24 kHz PCM down, relays evaluate_approach to Worker,
- * and flushes playback immediately on `interrupted` for natural barge-in.
+ * Direct OkHttp WebSocket client to Gemini Live v1alpha using ephemeral access_token.
+ * Mirrors web/src/lib/geminiLive.ts 1:1:
+ * - Uses exact wsUrl returned by /api/session/start (v1alpha BidiGenerateContentConstrained).
+ * - Handles BOTH text AND binary (ByteString) WebSocket frames from Gemini Live.
+ * - Sends hidden opening turn on setupComplete so Gemini speaks first.
+ * - Relays evaluate_approach tool calls to Worker and always returns a toolResponse.
+ * - Surfaces exact HTTP/WebSocket errors to the UI instead of hanging on "Connecting...".
  */
 public class GeminiLiveSocket {
+
+    private static final String GEMINI_LIVE_WS_BASE =
+            "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained";
+    private static final long MAX_WS_QUEUE_BYTES = 64L * 1024L;
 
     public interface Listener {
         void onReady();
@@ -46,6 +56,7 @@ public class GeminiLiveSocket {
     private final AtomicBoolean setupDone = new AtomicBoolean(false);
     private final AtomicBoolean closed = new AtomicBoolean(false);
     private final AtomicBoolean analyzing = new AtomicBoolean(false);
+    private volatile String resumptionHandle = null;
 
     private final List<Models.TranscriptTurn> transcript =
             Collections.synchronizedList(new ArrayList<>());
@@ -76,15 +87,19 @@ public class GeminiLiveSocket {
         connectStartMs = System.currentTimeMillis();
         listener.onStateChange(Models.LiveSessionState.CONNECTING);
 
+        String targetUrl = (session.wsUrl != null && !session.wsUrl.trim().isEmpty())
+                ? session.wsUrl.trim()
+                : GEMINI_LIVE_WS_BASE + "?access_token=" + Uri.encode(session.ephemeralToken != null ? session.ephemeralToken : "");
+
         Request req = new Request.Builder()
-                .url(session.wsUrl)
+                .url(targetUrl)
                 .build();
 
         webSocket = WorkerApiClient.HTTP_CLIENT.newWebSocket(req, new WebSocketListener() {
             @Override
             public void onOpen(@NonNull WebSocket ws, @NonNull Response response) {
                 connectLatencyMs = System.currentTimeMillis() - connectStartMs;
-                sendSetupMessage(ws);
+                sendSetupMessage(ws, null);
             }
 
             @Override
@@ -93,14 +108,30 @@ public class GeminiLiveSocket {
             }
 
             @Override
+            public void onMessage(@NonNull WebSocket ws, @NonNull ByteString bytes) {
+                // Critical: Gemini Live sends JSON payloads as binary WebSocket frames.
+                handleServerText(bytes.utf8());
+            }
+
+            @Override
             public void onClosing(@NonNull WebSocket ws, int code, @NonNull String reason) {
                 ws.close(1000, null);
+                if (!closed.get() && code != 1000) {
+                    String msg = (reason != null && !reason.trim().isEmpty())
+                            ? "Live session closing (" + code + "): " + reason
+                            : "Live session closed unexpectedly (" + code + ")";
+                    listener.onError(msg);
+                    listener.onStateChange(Models.LiveSessionState.ERROR);
+                }
             }
 
             @Override
             public void onClosed(@NonNull WebSocket ws, int code, @NonNull String reason) {
                 if (!closed.get() && code != 1000) {
-                    listener.onError(reason.isEmpty() ? "Live session closed (" + code + ")" : reason);
+                    String msg = (reason != null && !reason.trim().isEmpty())
+                            ? "Live session closed (" + code + "): " + reason
+                            : "Live session closed (" + code + ")";
+                    listener.onError(msg);
                     listener.onStateChange(Models.LiveSessionState.ERROR);
                 }
             }
@@ -108,14 +139,33 @@ public class GeminiLiveSocket {
             @Override
             public void onFailure(@NonNull WebSocket ws, @NonNull Throwable t, @Nullable Response response) {
                 if (!closed.get()) {
-                    listener.onError(t.getMessage() != null ? t.getMessage() : "Live voice connection failed");
+                    StringBuilder sb = new StringBuilder();
+                    if (response != null) {
+                        sb.append("HTTP ").append(response.code());
+                        if (response.message() != null && !response.message().isEmpty()) {
+                            sb.append(" ").append(response.message());
+                        }
+                        try {
+                            if (response.body() != null) {
+                                String body = response.body().string();
+                                if (!body.trim().isEmpty()) {
+                                    sb.append(" — ").append(body.trim().substring(0, Math.min(140, body.trim().length())));
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                    } else if (t.getMessage() != null && !t.getMessage().isEmpty()) {
+                        sb.append(t.getMessage());
+                    } else {
+                        sb.append("Live voice connection failed (").append(t.getClass().getSimpleName()).append(")");
+                    }
+                    listener.onError(sb.toString());
                     listener.onStateChange(Models.LiveSessionState.ERROR);
                 }
             }
         });
     }
 
-    private void sendSetupMessage(WebSocket ws) {
+    private void sendSetupMessage(WebSocket ws, @Nullable String resumeHandle) {
         try {
             JSONObject setup = new JSONObject();
             setup.put("model", "models/" + session.liveModel);
@@ -133,6 +183,12 @@ public class GeminiLiveSocket {
             setup.put("contextWindowCompression",
                     new JSONObject().put("slidingWindow", new JSONObject()));
 
+            JSONObject resumption = new JSONObject();
+            if (resumeHandle != null && !resumeHandle.isEmpty()) {
+                resumption.put("handle", resumeHandle);
+            }
+            setup.put("sessionResumption", resumption);
+
             JSONObject toolGroup = new JSONObject();
             toolGroup.put("functionDeclarations", session.toolDeclarations);
             setup.put("tools", new JSONArray().put(toolGroup));
@@ -142,11 +198,15 @@ public class GeminiLiveSocket {
             ws.send(root.toString());
         } catch (Exception e) {
             listener.onError("Failed to send live setup: " + e.getMessage());
+            listener.onStateChange(Models.LiveSessionState.ERROR);
         }
     }
 
     public void sendPcm16kChunk(byte[] pcmBytes) {
         if (closed.get() || !setupDone.get() || webSocket == null) return;
+        if (webSocket.queueSize() > MAX_WS_QUEUE_BYTES) {
+            return; // Backpressure guard on fluctuating mobile networks
+        }
         try {
             String b64 = Base64.encodeToString(pcmBytes, Base64.NO_WRAP);
             JSONObject audio = new JSONObject();
@@ -196,12 +256,21 @@ public class GeminiLiveSocket {
     }
 
     private void handleServerText(String raw) {
+        if (raw == null || raw.isEmpty() || closed.get()) return;
         try {
             JSONObject root = new JSONObject(raw);
 
+            JSONObject resumptionUpdate = root.optJSONObject("sessionResumptionUpdate");
+            if (resumptionUpdate != null) {
+                String handle = resumptionUpdate.optString("newHandle", "");
+                if (!handle.isEmpty()) {
+                    resumptionHandle = handle;
+                }
+            }
+
             if (root.has("setupComplete") && setupDone.compareAndSet(false, true)) {
                 listener.onStateChange(Models.LiveSessionState.LISTENING);
-                // Send opening prompt BEFORE starting mic capture so room noise doesn't interrupt greeting
+                // Send hidden opening prompt BEFORE starting mic capture so room noise doesn't interrupt greeting
                 sendClientText(
                         "Start the interview now. Greet me briefly in 1 sentence and state the problem clearly."
                 );
@@ -306,6 +375,7 @@ public class GeminiLiveSocket {
                     respWrapper.put("output", verdict);
                 } catch (Exception e) {
                     try {
+                        respWrapper.put("status", "unavailable");
                         respWrapper.put("error", e.getMessage() != null ? e.getMessage() : "Evaluation unavailable");
                     } catch (Exception ignored) {}
                 }

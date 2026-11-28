@@ -386,6 +386,9 @@ public class PocketModeForegroundService extends Service {
                 audioEngine.flushPlayback();
             } else {
                 audioEngine.setMuted(snap.muted);
+                if (liveSocket != null) {
+                    liveSocket.sendResumePrompt();
+                }
             }
         }
         Store.publish(new Models.PocketSessionSnapshot(

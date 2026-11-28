@@ -4,6 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/vocl_bg"
+    android:fitsSystemWindows="true"
     android:keepScreenOn="true"
     android:paddingHorizontal="22dp"
     android:paddingTop="24dp"
