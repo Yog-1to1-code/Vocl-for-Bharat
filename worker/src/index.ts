@@ -141,6 +141,7 @@ function getClientIp(request: Request): string {
 async function handleStartSession(
   request: Request,
   env: Env,
+  ctx: ExecutionContext,
   corsHeaders: Record<string, string>
 ): Promise<Response> {
   let body: StartSessionRequest;
@@ -196,56 +197,44 @@ async function handleStartSession(
     return msg;
   };
 
+  let signedUpload: { uploadUrl: string; uploadToken: string };
+  let ephemeralToken: string;
   try {
-    await createSessionRecord(env, {
+    [signedUpload, ephemeralToken] = await Promise.all([
+      createSignedRecordingUploadUrl(env, objectKey).catch((err) => {
+        throw new Error(`[supabase_signed_url] ${sanitizeError(err)}`);
+      }),
+      mintEphemeralToken(env).catch((err) => {
+        throw new Error(`[gemini_ephemeral_token] ${sanitizeError(err)}`);
+      }),
+    ]);
+  } catch (err) {
+    const detail = sanitizeError(err);
+    const step = detail.startsWith('[supabase_signed_url]')
+      ? 'supabase_signed_url'
+      : 'gemini_ephemeral_token';
+    console.error(`[${step}] failed:`, detail);
+    return jsonResponse(
+      { step, error: detail },
+      502,
+      corsHeaders,
+      { 'Cache-Control': 'no-store' }
+    );
+  }
+
+  // Non-blocking DB insert so session start never waits on Supabase Postgres
+  ctx.waitUntil(
+    createSessionRecord(env, {
       id: sessionId,
       problemId: problem.id,
       platform,
       clientIpHash,
       judgeTag: isJudgeBypass ? 'judge' : null,
       audioStoragePath: audioPath,
-    });
-  } catch (err) {
-    const detail = sanitizeError(err);
-    console.error('[supabase_insert] failed:', detail);
-    return jsonResponse(
-      { step: 'supabase_insert', error: `[supabase_insert] ${detail}` },
-      502,
-      corsHeaders,
-      { 'Cache-Control': 'no-store' }
-    );
-  }
-
-  let signedUpload: { uploadUrl: string; uploadToken: string };
-  try {
-    signedUpload = await createSignedRecordingUploadUrl(env, objectKey);
-  } catch (err) {
-    const detail = sanitizeError(err);
-    console.error('[supabase_signed_url] failed:', detail);
-    return jsonResponse(
-      { step: 'supabase_signed_url', error: `[supabase_signed_url] ${detail}` },
-      502,
-      corsHeaders,
-      { 'Cache-Control': 'no-store' }
-    );
-  }
-
-  let ephemeralToken: string;
-  try {
-    ephemeralToken = await mintEphemeralToken(env);
-  } catch (err) {
-    const detail = sanitizeError(err);
-    console.error('[gemini_ephemeral_token] failed:', detail);
-    return jsonResponse(
-      {
-        step: 'gemini_ephemeral_token',
-        error: `[gemini_ephemeral_token] ${detail}`,
-      },
-      502,
-      corsHeaders,
-      { 'Cache-Control': 'no-store' }
-    );
-  }
+    }).catch((err) => {
+      console.error('[supabase_insert] background error:', sanitizeError(err));
+    })
+  );
 
   const payload: StartSessionResponse = {
     sessionId,
@@ -421,7 +410,7 @@ export default {
       }
 
       if (request.method === 'POST' && pathname === '/api/session/start') {
-        return await handleStartSession(request, env, corsHeaders);
+        return await handleStartSession(request, env, ctx, corsHeaders);
       }
 
       if (request.method === 'POST' && pathname === '/api/tool') {

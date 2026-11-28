@@ -18,7 +18,7 @@ export function getLiveModel(env: Env): string {
 }
 
 export function getEvalModel(env: Env): string {
-  return env.GEMINI_EVAL_MODEL?.trim() || 'gemini-3-flash-preview';
+  return env.GEMINI_EVAL_MODEL?.trim() || 'gemini-2.5-flash-lite';
 }
 
 export function getToolModel(env: Env): string {
@@ -132,6 +132,7 @@ async function generateStructuredJson<T>(
   const lowerModel = model.toLowerCase();
   const isGemma = lowerModel.startsWith('gemma');
   const isGemini3 = lowerModel.startsWith('gemini-3');
+  const isGemini25 = lowerModel.startsWith('gemini-2.5');
 
   const finalPrompt = isGemma
     ? [
@@ -152,6 +153,10 @@ async function generateStructuredJson<T>(
     if (isGemini3) {
       generationConfig.thinkingConfig = {
         thinkingLevel: options.thinkingLevel ?? 'LOW',
+      };
+    } else if (isGemini25) {
+      generationConfig.thinkingConfig = {
+        thinkingBudget: 0,
       };
     }
   }
@@ -242,7 +247,7 @@ export async function evaluateApproach(
       prompt,
       schema,
       {
-        maxOutputTokens: 120,
+        maxOutputTokens: 100,
         temperature: 0.1,
         thinkingLevel: 'MINIMAL',
         timeoutMs: 8000,
@@ -332,7 +337,7 @@ export async function generateAutopsyScorecard(
       prompt,
       schema,
       {
-        maxOutputTokens: 1024,
+        maxOutputTokens: 450,
         temperature: 0.2,
         thinkingLevel: 'LOW',
         timeoutMs: 25000,

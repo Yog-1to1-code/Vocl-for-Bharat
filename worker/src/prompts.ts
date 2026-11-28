@@ -107,34 +107,20 @@ export function buildAutopsyPrompt(
     transcript.length > 0
       ? transcript
           .map((turn) => {
-            const speaker = turn.role === 'user' ? 'User' : 'Interviewer';
+            const speaker = turn.role === 'user' ? 'U' : 'I';
             const cleanText = turn.text.replace(/\s+/g, ' ').trim();
             return `${speaker}: ${cleanText}`;
           })
           .join('\n')
-      : '(No transcript turns were captured before the session ended.)';
+      : '(Empty transcript)';
 
   return [
-    'You are a strict, constructive Staff Software Engineer grading a completed voice-only technical interview drill.',
-    'The transcript may include Indian English or Hinglish speech-to-text artifacts; judge technical substance fairly and do not penalize Hinglish phrasing.',
-    '',
-    `Problem: ${problem.title} (${problem.category}, ${problem.difficulty})`,
-    `Constraints: ${problem.constraints.join('; ')}`,
+    'Grade this voice technical interview (Indian English/Hinglish STT; do not penalize Hinglish). Return ONLY JSON.',
+    `Problem: ${problem.title} (${problem.category}, ${problem.difficulty}) | Duration: ${durationSec}s`,
     `Optimal: ${problem.optimalComplexity}`,
-    `Expected Edge Cases: ${problem.expectedEdgeCases.join('; ')}`,
-    `Duration: ${durationSec}s`,
-    '',
+    `Edge cases: ${problem.expectedEdgeCases.join('; ')}`,
     'Transcript:',
     formattedTranscript,
-    '',
-    'Return ONLY valid JSON matching the Autopsy Scorecard schema:',
-    '- overallScore (number 0-10, integer or 0.5 step; if candidate barely spoke or gave no approach, score <= 2)',
-    '- userComplexity (string): candidate’s final achieved complexity or architecture (e.g. "O(N log N) time, O(N) space" or "Not established")',
-    '- optimalComplexity (string): the target optimal complexity/architecture for this problem',
-    '- missedEdgeCases (string[]): specific expected edge cases the candidate did NOT cover (max 5)',
-    '- logicIssues (string[]): concrete technical flaws, unaddressed bottlenecks, or gaps (max 5; empty array if none)',
-    '- hintsUsed (integer >= 0): number of substantive hints the interviewer had to give',
-    '- communicationFeedback (string): 1-2 crisp sentences on clarity, structure, and trade-off articulation',
-    '- summary (string): 2 concise sentences summarizing performance and the single highest-leverage next improvement',
+    'JSON fields: overallScore (0-10, 0.5 step; <=2 if no approach), userComplexity (short), optimalComplexity, missedEdgeCases (<=4 short strings), logicIssues (<=4 short strings), hintsUsed (int), communicationFeedback (1 crisp sentence), summary (1-2 crisp sentences).',
   ].join('\n');
 }
