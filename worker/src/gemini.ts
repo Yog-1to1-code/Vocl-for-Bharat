@@ -18,7 +18,7 @@ export function getLiveModel(env: Env): string {
 }
 
 export function getEvalModel(env: Env): string {
-  return env.GEMINI_EVAL_MODEL?.trim() || 'gemini-2.5-flash-lite';
+  return env.GEMINI_EVAL_MODEL?.trim() || 'gemini-3.5-flash-lite';
 }
 
 export function getToolModel(env: Env): string {
