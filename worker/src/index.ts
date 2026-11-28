@@ -165,8 +165,11 @@ async function handleStartSession(
   // Rate limiting temporarily bypassed for live hackathon testing; re-enable before final launch.
 
   const sessionId = crypto.randomUUID();
+  const shortSessionId = sessionId.slice(0, 8);
+  const dateFolder = new Date().toISOString().slice(0, 10);
+  const safeProblemId = problem.id.replace(/[^a-zA-Z0-9_-]/g, '-');
   const ext = platform === 'android' ? 'ogg' : 'webm';
-  const objectKey = `${sessionId}.${ext}`;
+  const objectKey = `${dateFolder}/${platform}_${safeProblemId}_${shortSessionId}.${ext}`;
   const audioPath = `recordings/${objectKey}`;
   const liveModel = getLiveModel(env);
 

@@ -1,19 +1,10 @@
 import { useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronUp,
-  Clock,
-  Cpu,
-  FileText,
-  Lightbulb,
-  MessageSquare,
-  Mic,
   RotateCcw,
-  Sparkles,
 } from 'lucide-react';
 import type {
   AutopsyScorecard as ScorecardData,
@@ -106,12 +97,9 @@ export function AutopsyScorecard({
                 >
                   {problem.difficulty.toUpperCase()}
                 </span>
+                <span className="meta-inline">{formatDuration(durationSec)}</span>
                 <span className="meta-inline">
-                  <Clock size={12} /> {formatDuration(durationSec)}
-                </span>
-                <span className="meta-inline">
-                  <Lightbulb size={12} /> {scorecard.hintsUsed} hint
-                  {scorecard.hintsUsed === 1 ? '' : 's'}
+                  {scorecard.hintsUsed} hint{scorecard.hintsUsed === 1 ? '' : 's'}
                 </span>
               </div>
             </div>
@@ -143,10 +131,7 @@ export function AutopsyScorecard({
         {/* Left Sticky Column (~36%) */}
         <aside className="autopsy-left-col">
           <section className="vocl-card score-hero-card">
-            <div className="autopsy-brand-pill mono">
-              <img src="/vocl-mark.svg" alt="Vocl" className="mini-mark" />
-              AUTOPSY VERDICT
-            </div>
+            <span className="section-label mono">AUTOPSY VERDICT</span>
 
             <div className="svg-ring-wrap">
               <svg
@@ -197,13 +182,13 @@ export function AutopsyScorecard({
                 <span className="hero-mini-val mono">{scorecard.hintsUsed}</span>
               </div>
               <div className="hero-mini-cell">
-                <span className="metric-label mono">AUDIO</span>
+                <span className="metric-label mono">RECORDING</span>
                 <span
                   className={`hero-mini-val mono ${
                     audioUploaded ? 'tone-good' : 'muted-val'
                   }`}
                 >
-                  <Mic size={12} /> {audioUploaded ? 'Saved' : 'Local'}
+                  {audioUploaded ? 'Saved' : 'Local'}
                 </span>
               </div>
             </div>
@@ -214,19 +199,14 @@ export function AutopsyScorecard({
         <main className="autopsy-right-col">
           {/* Complexity Diff Card */}
           <section className="vocl-card">
-            <div className="card-heading mono">
-              <Cpu size={15} />
-              COMPLEXITY DIFF
-            </div>
+            <h2 className="card-heading mono">COMPLEXITY DIFF</h2>
             <div className="complexity-diff-grid">
               <div className="diff-pane">
                 <span className="diff-pane-label mono">YOUR COMPLEXITY</span>
                 <p className="diff-pane-val mono">{scorecard.userComplexity}</p>
               </div>
               <div className="diff-pane diff-pane-optimal">
-                <span className="diff-pane-label mono">
-                  <CheckCircle2 size={13} /> OPTIMAL TARGET
-                </span>
+                <span className="diff-pane-label mono">OPTIMAL TARGET</span>
                 <p className="diff-pane-val mono">
                   {scorecard.optimalComplexity}
                 </p>
@@ -236,14 +216,9 @@ export function AutopsyScorecard({
 
           {/* Missed Edge Cases Card */}
           <section className="vocl-card">
-            <div className="card-heading mono">
-              <AlertTriangle size={15} />
-              MISSED EDGE CASES
-            </div>
+            <h2 className="card-heading mono">MISSED EDGE CASES</h2>
             {scorecard.missedEdgeCases.length === 0 ? (
-              <p className="clean-pass">
-                All key edge cases covered cleanly.
-              </p>
+              <p className="clean-pass">All key edge cases covered cleanly.</p>
             ) : (
               <div className="edge-tag-list">
                 {scorecard.missedEdgeCases.map((item) => (
@@ -257,10 +232,7 @@ export function AutopsyScorecard({
 
           {/* Logic Issues & Gaps Card */}
           <section className="vocl-card">
-            <div className="card-heading mono">
-              <Sparkles size={15} />
-              LOGIC ISSUES &amp; GAPS
-            </div>
+            <h2 className="card-heading mono">LOGIC ISSUES &amp; GAPS</h2>
             {scorecard.logicIssues.length === 0 ? (
               <p className="clean-pass">No major logical flaws detected.</p>
             ) : (
@@ -279,10 +251,7 @@ export function AutopsyScorecard({
 
           {/* Communication & Delivery Card */}
           <section className="vocl-card">
-            <div className="card-heading mono">
-              <MessageSquare size={15} />
-              COMMUNICATION &amp; DELIVERY
-            </div>
+            <h2 className="card-heading mono">COMMUNICATION &amp; DELIVERY</h2>
             <p className="feedback-copy">{scorecard.communicationFeedback}</p>
           </section>
 
@@ -295,7 +264,6 @@ export function AutopsyScorecard({
               aria-expanded={transcriptOpen}
             >
               <span className="card-heading mono">
-                <FileText size={15} />
                 REVIEW FULL TRANSCRIPT ({transcript.length} TURN
                 {transcript.length === 1 ? '' : 'S'})
               </span>

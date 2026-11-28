@@ -64,6 +64,7 @@ export type LiveSessionState =
   | 'listening'
   | 'speaking'
   | 'analyzing'
+  | 'paused'
   | 'error';
 
 export interface ClientTelemetry {

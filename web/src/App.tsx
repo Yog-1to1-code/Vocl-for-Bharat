@@ -53,6 +53,7 @@ export function App() {
     useState<LiveSessionState>('connecting');
   const [amplitude, setAmplitude] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [paused, setPaused] = useState(false);
 
   const [scorecard, setScorecard] = useState<ScorecardData | null>(null);
   const [finalDurationSec, setFinalDurationSec] = useState(0);
@@ -124,6 +125,7 @@ export function App() {
     setStarting(true);
     setError(null);
     setMuted(false);
+    setPaused(false);
     setAmplitude(0);
     setSessionState('connecting');
 
@@ -160,6 +162,14 @@ export function App() {
     setMuted((prev) => {
       const next = !prev;
       liveClientRef.current?.setMuted(next);
+      return next;
+    });
+  }, []);
+
+  const handleTogglePause = useCallback(() => {
+    setPaused((prev) => {
+      const next = !prev;
+      liveClientRef.current?.setPaused(next);
       return next;
     });
   }, []);
@@ -287,9 +297,11 @@ export function App() {
         sessionState={sessionState}
         amplitude={amplitude}
         muted={muted}
+        paused={paused}
         ending={ending}
         error={error}
         onToggleMute={handleToggleMute}
+        onTogglePause={handleTogglePause}
         onAskHint={handleAskHint}
         onEndAndGrade={handleEndAndGrade}
       />

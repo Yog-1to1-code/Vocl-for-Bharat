@@ -1,6 +1,6 @@
 /**
- * Client-side Opus (.webm) session recorder at ~24 kbps.
- * Uploads directly to Supabase Storage via the pre-signed upload URL (zero Worker bandwidth).
+ * Client-side ultra-compressed Opus (.webm) session recorder at 16 kbps mono.
+ * Records the mixed user + Gemini MediaStream and PUTs directly to Supabase Storage.
  */
 export class OpusSessionRecorder {
   private mediaRecorder: MediaRecorder | null = null;
@@ -25,7 +25,7 @@ export class OpusSessionRecorder {
     try {
       this.mediaRecorder = new MediaRecorder(stream, {
         ...(this.mimeType ? { mimeType: this.mimeType } : {}),
-        audioBitsPerSecond: 24000,
+        audioBitsPerSecond: 16000,
       });
 
       this.mediaRecorder.ondataavailable = (event: BlobEvent) => {
@@ -38,6 +38,26 @@ export class OpusSessionRecorder {
     } catch (err) {
       console.warn('Failed to start OpusSessionRecorder:', err);
       this.mediaRecorder = null;
+    }
+  }
+
+  pause(): void {
+    if (this.mediaRecorder && this.mediaRecorder.state === 'recording') {
+      try {
+        this.mediaRecorder.pause();
+      } catch {
+        // Ignore pause errors on unsupported engines
+      }
+    }
+  }
+
+  resume(): void {
+    if (this.mediaRecorder && this.mediaRecorder.state === 'paused') {
+      try {
+        this.mediaRecorder.resume();
+      } catch {
+        // Ignore resume errors on unsupported engines
+      }
     }
   }
 

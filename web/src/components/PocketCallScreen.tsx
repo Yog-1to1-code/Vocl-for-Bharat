@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  BookOpen,
   Lightbulb,
   Loader2,
-  Lock,
   Mic,
   MicOff,
   PanelRightClose,
   PanelRightOpen,
+  Pause,
+  Play,
 } from 'lucide-react';
 import type { LiveSessionState, Problem } from '../types';
 
@@ -16,9 +16,11 @@ interface PocketCallScreenProps {
   sessionState: LiveSessionState;
   amplitude: number;
   muted: boolean;
+  paused: boolean;
   ending: boolean;
   error: string | null;
   onToggleMute: () => void;
+  onTogglePause: () => void;
   onAskHint: () => void;
   onEndAndGrade: (durationSec: number) => void;
 }
@@ -37,6 +39,7 @@ const STATE_META: Record<
   listening: { label: 'LISTENING', colorClass: 'state-listening' },
   speaking: { label: 'AI SPEAKING', colorClass: 'state-speaking' },
   analyzing: { label: 'ANALYZING APPROACH', colorClass: 'state-analyzing' },
+  paused: { label: 'PAUSED', colorClass: 'state-paused' },
   error: { label: 'CONNECTION ISSUE', colorClass: 'state-error' },
 };
 
@@ -45,9 +48,11 @@ export function PocketCallScreen({
   sessionState,
   amplitude,
   muted,
+  paused,
   ending,
   error,
   onToggleMute,
+  onTogglePause,
   onAskHint,
   onEndAndGrade,
 }: PocketCallScreenProps) {
@@ -55,14 +60,16 @@ export function PocketCallScreen({
   const [showRefPanel, setShowRefPanel] = useState(false);
 
   useEffect(() => {
+    if (paused || ending) return;
     const id = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [paused, ending]);
 
-  const meta = STATE_META[sessionState];
-  const clampedAmp = Math.max(0, Math.min(1, amplitude));
+  const effectiveState: LiveSessionState = paused ? 'paused' : sessionState;
+  const meta = STATE_META[effectiveState];
+  const clampedAmp = paused ? 0 : Math.max(0, Math.min(1, amplitude));
   const outerScale = 1 + clampedAmp * 0.34;
   const innerScale = 1 + clampedAmp * 0.16;
 
@@ -90,7 +97,9 @@ export function PocketCallScreen({
             {formatTimer(elapsedSec)}
           </div>
 
-          <div className="pocket-substatus mono">IN CONVERSATION</div>
+          <div className="pocket-substatus mono">
+            {paused ? 'SESSION PAUSED' : 'IN CONVERSATION'}
+          </div>
 
           {/* Mobile-only inline brief drawer */}
           {showRefPanel && (
@@ -122,51 +131,51 @@ export function PocketCallScreen({
 
           <div className={`state-caption mono ${meta.colorClass}`}>
             <span className="status-dot" />
-            {muted && sessionState === 'listening' ? 'MUTED' : meta.label}
+            {muted && effectiveState === 'listening' ? 'MUTED' : meta.label}
           </div>
 
           <p className="pocket-quote">
-            “Walk through your approach out loud in English or Hinglish.”
+            {paused
+              ? 'Session paused. Tap Resume whenever you are ready.'
+              : '“Walk through your approach out loud in English or Hinglish.”'}
           </p>
 
           {error && <div className="error-banner compact-error">{error}</div>}
         </main>
 
         <footer className="pocket-bottom-dock">
-          <div className="pocket-info-card">
-            <div className="lock-badge">
-              <Lock size={16} />
-            </div>
-            <div className="pocket-info-copy">
-              <strong>Hands-free voice session active.</strong>
-              <span>
-                Interrupt anytime. Use the Android APK for locked-screen Pocket
-                Mode.
-              </span>
-            </div>
-          </div>
-
           <div className="pocket-controls-bar">
+            <button
+              type="button"
+              className={`icon-square-btn ${paused ? 'btn-paused' : ''}`}
+              onClick={onTogglePause}
+              disabled={ending || sessionState === 'connecting'}
+              title={paused ? 'Resume session' : 'Pause session'}
+              aria-label={paused ? 'Resume session' : 'Pause session'}
+            >
+              {paused ? <Play size={20} /> : <Pause size={20} />}
+            </button>
+
             <button
               type="button"
               className={`icon-square-btn ${muted ? 'btn-muted' : ''}`}
               onClick={onToggleMute}
-              disabled={ending}
+              disabled={ending || paused}
               title={muted ? 'Unmute microphone' : 'Mute microphone'}
               aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
             >
-              {muted ? <MicOff size={21} /> : <Mic size={21} />}
+              {muted ? <MicOff size={20} /> : <Mic size={20} />}
             </button>
 
             <button
               type="button"
               className="icon-square-btn"
               onClick={onAskHint}
-              disabled={ending || sessionState === 'connecting'}
+              disabled={ending || paused || sessionState === 'connecting'}
               title="Ask Socratic Hint"
               aria-label="Ask Socratic Hint"
             >
-              <Lightbulb size={21} />
+              <Lightbulb size={20} />
             </button>
 
             <button
@@ -192,9 +201,7 @@ export function PocketCallScreen({
       {showRefPanel && (
         <aside className="pocket-ref-sidebar" aria-label="Problem reference">
           <div className="ref-sidebar-head">
-            <span className="section-label mono">
-              <BookOpen size={13} /> PROBLEM REFERENCE
-            </span>
+            <span className="section-label mono">PROBLEM REFERENCE</span>
             <span
               className={`diff-badge-xs mono diff-pill-${problem.difficulty.toLowerCase()}`}
             >

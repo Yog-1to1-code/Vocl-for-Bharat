@@ -1404,6 +1404,10 @@ input {
   color: var(--vocl-amber);
 }
 
+.state-paused {
+  color: var(--vocl-text-muted);
+}
+
 .state-error {
   color: var(--vocl-red);
 }
@@ -1489,6 +1493,12 @@ input {
   color: var(--vocl-amber);
   border-color: var(--vocl-amber-border);
   background: var(--vocl-amber-bg);
+}
+
+.btn-paused {
+  color: var(--vocl-green);
+  border-color: var(--vocl-green-border);
+  background: var(--vocl-green-bg);
 }
 
 .end-grade-btn {
