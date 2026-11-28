@@ -1,6 +1,7 @@
 /**
  * Client-side ultra-compressed Opus (.webm) session recorder at 16 kbps mono.
- * Records the mixed user + Gemini MediaStream and PUTs directly to Supabase Storage.
+ * Records the mixed user + Gemini MediaStream and PUTs directly to Supabase Storage
+ * with 2 automatic retries + backoff for weak networks.
  */
 export class OpusSessionRecorder {
   private mediaRecorder: MediaRecorder | null = null;
@@ -101,29 +102,40 @@ export class OpusSessionRecorder {
       return false;
     }
 
-    try {
-      const headers: Record<string, string> = {
-        'Content-Type': blob.type || 'audio/webm',
-        'x-upsert': 'true',
-      };
-      if (uploadToken) {
-        headers['x-signature'] = uploadToken;
-      }
-
-      const res = await fetch(uploadUrl, {
-        method: 'PUT',
-        headers,
-        body: blob,
-      });
-
-      if (!res.ok) {
-        console.warn(`Direct audio upload failed with HTTP ${res.status}`);
-        return false;
-      }
-      return true;
-    } catch (err) {
-      console.warn('Direct audio upload error:', err);
-      return false;
+    const headers: Record<string, string> = {
+      'Content-Type': blob.type || 'audio/webm',
+      'x-upsert': 'true',
+    };
+    if (uploadToken) {
+      headers['x-signature'] = uploadToken;
     }
+
+    const maxAttempts = 3; // initial + 2 retries
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const res = await fetch(uploadUrl, {
+          method: 'PUT',
+          headers,
+          body: blob,
+        });
+        if (res.ok) {
+          return true;
+        }
+        console.warn(
+          `Direct audio upload attempt ${attempt}/${maxAttempts} failed with HTTP ${res.status}`
+        );
+      } catch (err) {
+        console.warn(
+          `Direct audio upload attempt ${attempt}/${maxAttempts} error:`,
+          err
+        );
+      }
+
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 600 * attempt));
+      }
+    }
+
+    return false;
   }
 }

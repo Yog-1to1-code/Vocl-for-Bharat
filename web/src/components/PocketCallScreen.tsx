@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react';
 import {
+  BookOpen,
   Lightbulb,
-  Loader2,
   Mic,
   MicOff,
-  PanelRightClose,
-  PanelRightOpen,
   Pause,
   Play,
+  X,
 } from 'lucide-react';
 import type { LiveSessionState, Problem } from '../types';
 
 interface PocketCallScreenProps {
   problem: Problem;
   sessionState: LiveSessionState;
+  timerStarted: boolean;
   amplitude: number;
   muted: boolean;
   paused: boolean;
@@ -35,17 +35,19 @@ const STATE_META: Record<
   LiveSessionState,
   { label: string; colorClass: string }
 > = {
-  connecting: { label: 'CONNECTING', colorClass: 'state-connecting' },
-  listening: { label: 'LISTENING', colorClass: 'state-listening' },
-  speaking: { label: 'AI SPEAKING', colorClass: 'state-speaking' },
-  analyzing: { label: 'ANALYZING APPROACH', colorClass: 'state-analyzing' },
-  paused: { label: 'PAUSED', colorClass: 'state-paused' },
-  error: { label: 'CONNECTION ISSUE', colorClass: 'state-error' },
+  connecting: { label: 'Connecting', colorClass: 'state-connecting' },
+  reconnecting: { label: 'Reconnecting…', colorClass: 'state-analyzing' },
+  listening: { label: 'Listening', colorClass: 'state-listening' },
+  speaking: { label: 'Speaking', colorClass: 'state-speaking' },
+  analyzing: { label: 'Analyzing', colorClass: 'state-analyzing' },
+  paused: { label: 'Paused', colorClass: 'state-paused' },
+  error: { label: 'Connection Issue', colorClass: 'state-error' },
 };
 
 export function PocketCallScreen({
   problem,
   sessionState,
+  timerStarted,
   amplitude,
   muted,
   paused,
@@ -57,15 +59,16 @@ export function PocketCallScreen({
   onEndAndGrade,
 }: PocketCallScreenProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [showRefPanel, setShowRefPanel] = useState(false);
+  const [showBrief, setShowBrief] = useState(false);
 
+  // Start timer ONLY after Gemini connects AND delivers its first audio chunk
   useEffect(() => {
-    if (paused || ending) return;
+    if (!timerStarted || paused || ending) return;
     const id = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [paused, ending]);
+  }, [timerStarted, paused, ending]);
 
   const effectiveState: LiveSessionState = paused ? 'paused' : sessionState;
   const meta = STATE_META[effectiveState];
@@ -74,47 +77,35 @@ export function PocketCallScreen({
   const innerScale = 1 + clampedAmp * 0.16;
 
   return (
-    <div className={`pocket-layout ${showRefPanel ? 'has-ref-panel' : ''}`}>
-      <div className="pocket-canvas">
-        <header className="pocket-header">
-          <div className="pocket-header-top">
-            <span className="pocket-title">{problem.title}</span>
-            <button
-              type="button"
-              className="ref-toggle-btn mono"
-              onClick={() => setShowRefPanel((v) => !v)}
-            >
-              {showRefPanel ? (
-                <PanelRightClose size={14} />
-              ) : (
-                <PanelRightOpen size={14} />
-              )}
-              <span>{showRefPanel ? 'HIDE BRIEF' : 'BRIEF'}</span>
-            </button>
+    <div className={`hig-call-shell ${showBrief ? 'inspector-open' : ''}`}>
+      <div className="hig-call-stage">
+        {/* Clean Apple HIG Top Bar */}
+        <header className="hig-call-topbar">
+          <div className="hig-topbar-title-group">
+            <h1 className="hig-topbar-title">{problem.title}</h1>
+            <span className={`hig-status-pill ${meta.colorClass}`}>
+              <span className="status-dot" />
+              {muted && effectiveState === 'listening' ? 'Muted' : meta.label}
+            </span>
           </div>
 
-          <div className="pocket-timer mono" aria-live="off">
+          <button
+            type="button"
+            className={`hig-brief-pill ${showBrief ? 'active' : ''}`}
+            onClick={() => setShowBrief((v) => !v)}
+            aria-expanded={showBrief}
+          >
+            <BookOpen size={14} />
+            <span>Brief</span>
+          </button>
+        </header>
+
+        {/* Centered Voice Stage */}
+        <main className="hig-orb-stage">
+          <div className="hig-timer" aria-live="off">
             {formatTimer(elapsedSec)}
           </div>
 
-          <div className="pocket-substatus mono">
-            {paused ? 'SESSION PAUSED' : 'IN CONVERSATION'}
-          </div>
-
-          {/* Mobile-only inline brief drawer */}
-          {showRefPanel && (
-            <div className="inline-brief-card mobile-only-brief">
-              <p className="inline-brief-text">{problem.prompt}</p>
-              <div className="inline-brief-constraints mono">
-                {problem.constraints.map((c) => (
-                  <div key={c}>• {c}</div>
-                ))}
-              </div>
-            </div>
-          )}
-        </header>
-
-        <main className="pocket-center">
           <div className={`ring-stage ${meta.colorClass}`}>
             <div
               className="audio-ring ring-outer"
@@ -125,83 +116,99 @@ export function PocketCallScreen({
               style={{ transform: `scale(${innerScale.toFixed(3)})` }}
             />
             <div className="audio-core">
-              <img src="/vocl-mark.svg" alt="Vocl" className="orb-brand-mark" />
+              <img
+                src="/vocl-icon.svg"
+                alt="Vocl"
+                className="orb-brand-mark"
+              />
             </div>
           </div>
 
-          <div className={`state-caption mono ${meta.colorClass}`}>
-            <span className="status-dot" />
-            {muted && effectiveState === 'listening' ? 'MUTED' : meta.label}
-          </div>
-
-          <p className="pocket-quote">
+          <p className="hig-stage-caption">
             {paused
-              ? 'Session paused. Tap Resume whenever you are ready.'
-              : '“Walk through your approach out loud in English or Hinglish.”'}
+              ? 'Paused · Tap Resume to continue'
+              : effectiveState === 'reconnecting'
+                ? 'Restoring live audio session…'
+                : !timerStarted
+                  ? 'Preparing your interviewer…'
+                  : 'Speak naturally in English or Hinglish'}
           </p>
 
           {error && <div className="error-banner compact-error">{error}</div>}
         </main>
 
-        <footer className="pocket-bottom-dock">
-          <div className="pocket-controls-bar">
+        {/* Floating Apple Vibrancy Control Capsule */}
+        <footer className="hig-dock-wrap">
+          <div className="hig-control-capsule">
             <button
               type="button"
-              className={`icon-square-btn ${paused ? 'btn-paused' : ''}`}
-              onClick={onTogglePause}
-              disabled={ending || sessionState === 'connecting'}
-              title={paused ? 'Resume session' : 'Pause session'}
-              aria-label={paused ? 'Resume session' : 'Pause session'}
-            >
-              {paused ? <Play size={20} /> : <Pause size={20} />}
-            </button>
-
-            <button
-              type="button"
-              className={`icon-square-btn ${muted ? 'btn-muted' : ''}`}
+              className={`hig-dock-btn ${muted ? 'btn-muted' : ''}`}
               onClick={onToggleMute}
               disabled={ending || paused}
               title={muted ? 'Unmute microphone' : 'Mute microphone'}
               aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
             >
-              {muted ? <MicOff size={20} /> : <Mic size={20} />}
+              {muted ? <MicOff size={19} /> : <Mic size={19} />}
             </button>
 
             <button
               type="button"
-              className="icon-square-btn"
+              className={`hig-dock-btn ${paused ? 'btn-paused' : ''}`}
+              onClick={onTogglePause}
+              disabled={ending || sessionState === 'connecting'}
+              title={paused ? 'Resume session' : 'Pause session'}
+              aria-label={paused ? 'Resume session' : 'Pause session'}
+            >
+              {paused ? <Play size={19} /> : <Pause size={19} />}
+            </button>
+
+            <button
+              type="button"
+              className="hig-dock-btn"
               onClick={onAskHint}
-              disabled={ending || paused || sessionState === 'connecting'}
+              disabled={
+                ending ||
+                paused ||
+                sessionState === 'connecting' ||
+                sessionState === 'reconnecting'
+              }
               title="Ask Socratic Hint"
               aria-label="Ask Socratic Hint"
             >
-              <Lightbulb size={20} />
+              <Lightbulb size={19} />
             </button>
+
+            <div className="hig-dock-divider" aria-hidden="true" />
 
             <button
               type="button"
-              className="end-grade-btn"
+              className="hig-end-btn"
               onClick={() => onEndAndGrade(elapsedSec)}
               disabled={ending}
             >
-              {ending ? (
-                <>
-                  <Loader2 size={18} className="spin" />
-                  Grading Autopsy...
-                </>
-              ) : (
-                'End & grade'
-              )}
+              End &amp; Grade
             </button>
           </div>
         </footer>
       </div>
 
-      {/* Desktop Optional Right-Side Problem Reference Panel */}
-      {showRefPanel && (
-        <aside className="pocket-ref-sidebar" aria-label="Problem reference">
-          <div className="ref-sidebar-head">
-            <span className="section-label mono">PROBLEM REFERENCE</span>
+      {/* Desktop Right-Side Inspector Sheet (>= 1024px) */}
+      {showBrief && (
+        <aside className="hig-desktop-inspector" aria-label="Problem brief">
+          <div className="hig-inspector-head">
+            <span className="section-label">PROBLEM BRIEF</span>
+            <button
+              type="button"
+              className="hig-sheet-close"
+              onClick={() => setShowBrief(false)}
+              aria-label="Close brief"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="hig-inspector-meta">
+            <span className="tag-chip">{problem.category}</span>
             <span
               className={`diff-badge-xs mono diff-pill-${problem.difficulty.toLowerCase()}`}
             >
@@ -209,18 +216,72 @@ export function PocketCallScreen({
             </span>
           </div>
 
-          <h2 className="ref-sidebar-title">{problem.title}</h2>
-          <p className="ref-sidebar-prompt">{problem.prompt}</p>
+          <h2 className="hig-inspector-title">{problem.title}</h2>
+          <p className="hig-inspector-prompt">{problem.prompt}</p>
 
-          <div className="ref-sidebar-section">
-            <span className="section-label mono">CONSTRAINTS</span>
+          <div className="hig-inspector-section">
+            <span className="section-label">CONSTRAINTS</span>
             <div className="inner-code-box mono">
               {problem.constraints.map((c) => (
                 <div key={c}>• {c}</div>
               ))}
             </div>
           </div>
+
+          <div className="hig-inspector-section">
+            <span className="section-label">TARGET COMPLEXITY</span>
+            <div className="hig-target-box mono">
+              {problem.optimalComplexity}
+            </div>
+          </div>
         </aside>
+      )}
+
+      {/* Mobile Bottom Sheet with Grabber Handle & Dimmed Backdrop (< 1024px) */}
+      {showBrief && (
+        <div
+          className="hig-mobile-sheet-backdrop"
+          onClick={() => setShowBrief(false)}
+          role="presentation"
+        >
+          <section
+            className="hig-mobile-sheet"
+            onClick={(e) => e.stopPropagation()}
+            aria-label="Problem brief"
+          >
+            <div className="hig-sheet-grabber" />
+            <div className="hig-inspector-head">
+              <span className="section-label">PROBLEM BRIEF</span>
+              <button
+                type="button"
+                className="hig-sheet-close"
+                onClick={() => setShowBrief(false)}
+                aria-label="Close brief"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <h2 className="hig-inspector-title">{problem.title}</h2>
+            <p className="hig-inspector-prompt">{problem.prompt}</p>
+
+            <div className="hig-inspector-section">
+              <span className="section-label">CONSTRAINTS</span>
+              <div className="inner-code-box mono">
+                {problem.constraints.map((c) => (
+                  <div key={c}>• {c}</div>
+                ))}
+              </div>
+            </div>
+
+            <div className="hig-inspector-section">
+              <span className="section-label">TARGET COMPLEXITY</span>
+              <div className="hig-target-box mono">
+                {problem.optimalComplexity}
+              </div>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );

@@ -3,6 +3,10 @@ import { Award, Download, Headphones, User } from 'lucide-react';
 import { AutopsyScorecard } from './components/AutopsyScorecard';
 import { DrillBrowser } from './components/DrillBrowser';
 import { GradesView } from './components/GradesView';
+import {
+  GradingScreen,
+  type GradingStepIndex,
+} from './components/GradingScreen';
 import { PocketCallScreen } from './components/PocketCallScreen';
 import { ProblemBrief } from './components/ProblemBrief';
 import { ProfileView } from './components/ProfileView';
@@ -30,7 +34,7 @@ import type {
 } from './types';
 
 type Tab = 'drills' | 'grades' | 'profile';
-type Screen = 'tabs' | 'brief' | 'call' | 'autopsy';
+type Screen = 'tabs' | 'brief' | 'call' | 'grading' | 'autopsy';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<Tab>('drills');
@@ -51,9 +55,12 @@ export function App() {
 
   const [sessionState, setSessionState] =
     useState<LiveSessionState>('connecting');
+  const [timerStarted, setTimerStarted] = useState(false);
   const [amplitude, setAmplitude] = useState(0);
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
+
+  const [gradingStep, setGradingStep] = useState<GradingStepIndex>(0);
 
   const [scorecard, setScorecard] = useState<ScorecardData | null>(null);
   const [finalDurationSec, setFinalDurationSec] = useState(0);
@@ -80,7 +87,7 @@ export function App() {
   useEffect(() => {
     return () => {
       if (liveClientRef.current) {
-        void liveClientRef.current.stopAndUpload();
+        liveClientRef.current.teardownImmediately();
         liveClientRef.current = null;
       }
     };
@@ -126,6 +133,7 @@ export function App() {
     setError(null);
     setMuted(false);
     setPaused(false);
+    setTimerStarted(false);
     setAmplitude(0);
     setSessionState('connecting');
 
@@ -136,6 +144,7 @@ export function App() {
       const client = new GeminiLiveClient(sessionMeta, {
         onStateChange: (next) => setSessionState(next),
         onAmplitude: (level) => setAmplitude(level),
+        onFirstAiAudio: () => setTimerStarted(true),
         onError: (msg) => setError(msg),
       });
       liveClientRef.current = client;
@@ -184,10 +193,15 @@ export function App() {
       setEnding(true);
       setError(null);
 
-      try {
-        const client = liveClientRef.current;
-        liveClientRef.current = null;
+      // 1. Synchronously cut off audio, close Gemini Live WebSocket, stop mic, and show Grading screen
+      const client = liveClientRef.current;
+      liveClientRef.current = null;
+      client?.teardownImmediately();
 
+      setGradingStep(0);
+      setScreen('grading');
+
+      try {
         const result = client
           ? await client.stopAndUpload()
           : {
@@ -208,6 +222,7 @@ export function App() {
           throw new Error('Missing session metadata');
         }
 
+        setGradingStep(1);
         const graded = await endSession({
           sessionId: sessionMeta.sessionId,
           problemId: selectedProblem.id,
@@ -217,6 +232,7 @@ export function App() {
           clientTelemetry: result.telemetry,
         });
 
+        setGradingStep(2);
         const updatedHistory = saveCompletedSession({
           id: sessionMeta.sessionId,
           problem: selectedProblem,
@@ -244,11 +260,12 @@ export function App() {
     [ending, selectedProblem]
   );
 
-  const handleBackToDrills = useCallback(() => {
+  // Back button on Autopsy Scorecard always navigates to Grades tab
+  const handleBackToGrades = useCallback(() => {
     setScorecard(null);
     setSelectedProblem(null);
     setError(null);
-    setActiveTab('drills');
+    setActiveTab('grades');
     setScreen('tabs');
   }, []);
 
@@ -261,7 +278,7 @@ export function App() {
 
   const handleNextDrill = useCallback(() => {
     if (problems.length === 0) {
-      handleBackToDrills();
+      handleBackToGrades();
       return;
     }
     const idx = selectedProblem
@@ -272,7 +289,7 @@ export function App() {
     setError(null);
     setSelectedProblem(nextProblem);
     setScreen('brief');
-  }, [problems, selectedProblem, handleBackToDrills]);
+  }, [problems, selectedProblem, handleBackToGrades]);
 
   const handleSaveJudgeCode = useCallback((code: string) => {
     setStoredJudgeCode(code);
@@ -295,6 +312,7 @@ export function App() {
       <PocketCallScreen
         problem={selectedProblem}
         sessionState={sessionState}
+        timerStarted={timerStarted}
         amplitude={amplitude}
         muted={muted}
         paused={paused}
@@ -304,6 +322,17 @@ export function App() {
         onTogglePause={handleTogglePause}
         onAskHint={handleAskHint}
         onEndAndGrade={handleEndAndGrade}
+      />
+    );
+  }
+
+  if (screen === 'grading' && selectedProblem) {
+    return (
+      <GradingScreen
+        problem={selectedProblem}
+        step={gradingStep}
+        error={error}
+        onReturnToGrades={handleBackToGrades}
       />
     );
   }
@@ -320,7 +349,7 @@ export function App() {
           >
             <span className="brand-mark-sm">
               <img
-                src="/vocl-mark.svg"
+                src="/vocl-icon.svg"
                 alt="Vocl"
                 className="brand-mark-img"
               />
@@ -410,7 +439,7 @@ export function App() {
           >
             <span className="brand-mark-sm">
               <img
-                src="/vocl-mark.svg"
+                src="/vocl-icon.svg"
                 alt="Vocl"
                 className="brand-mark-img"
               />
@@ -433,7 +462,7 @@ export function App() {
             durationSec={finalDurationSec}
             transcript={finalTranscript}
             audioUploaded={finalAudioUploaded}
-            onBackToDrills={handleBackToDrills}
+            onBackToDrills={handleBackToGrades}
             onRetryDrill={handleRetryDrill}
             onNextDrill={handleNextDrill}
           />
@@ -470,7 +499,7 @@ export function App() {
         )}
       </div>
 
-      {/* Floating Bottom-Right Android APK Capsule (hidden during live call) */}
+      {/* Floating Bottom-Right Android APK Capsule (hidden during live call & grading) */}
       <a
         href={APK_RELEASE_URL}
         target="_blank"

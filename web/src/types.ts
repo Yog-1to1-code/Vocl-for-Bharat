@@ -61,6 +61,7 @@ export interface AutopsyScorecard {
 
 export type LiveSessionState =
   | 'connecting'
+  | 'reconnecting'
   | 'listening'
   | 'speaking'
   | 'analyzing'

@@ -84,7 +84,7 @@ export function AutopsyScorecard({
               type="button"
               className="icon-back-btn"
               onClick={onBackToDrills}
-              aria-label="Back to Drills"
+              aria-label="Back to Grades"
             >
               <ChevronLeft size={20} />
             </button>

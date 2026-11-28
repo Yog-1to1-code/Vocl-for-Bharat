@@ -15,21 +15,33 @@ export const API_BASE_URL = (
   .trim()
   .replace(/\/+$/, '');
 
-export const APK_RELEASE_URL =
-  (
-    import.meta.env.VITE_APK_RELEASE_URL ||
-    'https://github.com/your-org/vocl-build-for-bharat/releases/latest'
-  ).trim();
+export const APK_RELEASE_URL = (
+  import.meta.env.VITE_APK_RELEASE_URL ||
+  'https://github.com/your-org/vocl-build-for-bharat/releases/latest'
+).trim();
 
 function buildApiUrl(path: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   return `${API_BASE_URL}${normalizedPath}`;
 }
 
-async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+async function apiFetch(
+  path: string,
+  init?: RequestInit,
+  timeoutMs?: number
+): Promise<Response> {
   const url = buildApiUrl(path);
+  const controller = timeoutMs ? new AbortController() : null;
+  const timer =
+    controller && timeoutMs
+      ? window.setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
   try {
-    return await fetch(url, init);
+    return await fetch(url, {
+      ...init,
+      ...(controller ? { signal: controller.signal } : {}),
+    });
   } catch (err) {
     const isLocalhost =
       API_BASE_URL.includes('localhost') || API_BASE_URL.includes('127.0.0.1');
@@ -48,6 +60,10 @@ async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
     throw new Error(
       `Cannot reach Vocl API at ${API_BASE_URL} (${detail}). Verify your Cloudflare Worker is deployed and CORS/secrets are configured.`
     );
+  } finally {
+    if (timer !== null) {
+      window.clearTimeout(timer);
+    }
   }
 }
 
@@ -88,7 +104,9 @@ export async function startSession(
 
   if (!res.ok) {
     const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errBody.error || `Failed to start session (HTTP ${res.status})`);
+    throw new Error(
+      errBody.error || `Failed to start session (HTTP ${res.status})`
+    );
   }
 
   return (await res.json()) as StartSessionResponse;
@@ -100,15 +118,21 @@ export async function relayToolCall(params: {
   toolName: string;
   args: Record<string, unknown>;
 }): Promise<ApproachEvaluation> {
-  const res = await apiFetch('/api/tool', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
+  const res = await apiFetch(
+    '/api/tool',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    },
+    9000
+  );
 
   if (!res.ok) {
     const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errBody.error || `Tool evaluation failed (HTTP ${res.status})`);
+    throw new Error(
+      errBody.error || `Tool evaluation failed (HTTP ${res.status})`
+    );
   }
 
   return (await res.json()) as ApproachEvaluation;
@@ -122,16 +146,44 @@ export async function endSession(params: {
   audioUploaded: boolean;
   clientTelemetry: ClientTelemetry;
 }): Promise<AutopsyScorecard> {
-  const res = await apiFetch('/api/session/end', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
+  const maxAttempts = 3; // initial + 2 retries with backoff
+  let lastError: unknown;
 
-  if (!res.ok) {
-    const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errBody.error || `Grading failed (HTTP ${res.status})`);
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await apiFetch(
+        '/api/session/end',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(params),
+        },
+        32000
+      );
+
+      if (res.ok) {
+        return (await res.json()) as AutopsyScorecard;
+      }
+
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      const err = new Error(
+        errBody.error || `Grading failed (HTTP ${res.status})`
+      );
+
+      if (res.status < 500 && res.status !== 429) {
+        throw err;
+      }
+      lastError = err;
+    } catch (err) {
+      lastError = err;
+    }
+
+    if (attempt < maxAttempts) {
+      await new Promise((r) => setTimeout(r, 800 * attempt));
+    }
   }
 
-  return (await res.json()) as AutopsyScorecard;
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Grading failed after retries');
 }

@@ -10,11 +10,14 @@ import type {
 export interface GeminiLiveCallbacks {
   onStateChange: (state: LiveSessionState) => void;
   onAmplitude: (level: number) => void;
+  onFirstAiAudio: () => void;
   onError: (message: string) => void;
 }
 
 const GEMINI_LIVE_WS_BASE =
   'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained';
+const MAX_WS_BUFFERED_BYTES = 64 * 1024; // 64 KB backpressure guard
+const MAX_RECONNECT_ATTEMPTS = 4;
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
@@ -37,6 +40,11 @@ function base64ToInt16Array(base64: string): Int16Array {
 
 interface BidiServerMessage {
   setupComplete?: Record<string, unknown>;
+  goAway?: { timeLeft?: string };
+  sessionResumptionUpdate?: {
+    newHandle?: string;
+    resumable?: boolean;
+  };
   serverContent?: {
     interrupted?: boolean;
     turnComplete?: boolean;
@@ -77,6 +85,12 @@ export class GeminiLiveClient {
   private isMuted = false;
   private isPaused = false;
   private closed = false;
+  private hasDeliveredFirstAudio = false;
+
+  private resumptionHandle: string | null = null;
+  private reconnectAttempts = 0;
+  private reconnectTimer: number | null = null;
+  private reconnecting = false;
 
   private recorder = new OpusSessionRecorder();
   private transcript: TranscriptTurn[] = [];
@@ -114,11 +128,15 @@ export class GeminiLiveClient {
     if (this.audioCtx.state === 'suspended') {
       await this.audioCtx.resume();
     }
+    this.audioCtx.onstatechange = () => {
+      if (!this.closed && this.audioCtx && this.audioCtx.state === 'suspended') {
+        void this.audioCtx.resume().catch(() => {});
+      }
+    };
 
     this.mixDest = this.audioCtx.createMediaStreamDestination();
     this.playbackGain = this.audioCtx.createGain();
     this.playbackGain.gain.value = 1;
-    // Route Gemini 24 kHz PCM playback to BOTH speakers AND the recording mix
     this.playbackGain.connect(this.audioCtx.destination);
     this.playbackGain.connect(this.mixDest);
 
@@ -133,23 +151,32 @@ export class GeminiLiveClient {
 
     this.workletNode = new AudioWorkletNode(this.audioCtx, 'pcm-16k-processor');
     micSource.connect(this.workletNode);
+    this.attachWorkletHandler();
 
     // 4. Start mixed 16 kbps Opus recording (captures both user & Gemini)
     this.recorder.start(this.mixDest.stream);
 
     // 5. Open direct WebSocket to Gemini Live using ephemeral access_token
+    await this.openWebSocket(startTs, false);
+  }
+
+  private openWebSocket(startTs: number, isResume: boolean): Promise<void> {
     const wsUrl =
       this.session.wsUrl ||
       `${GEMINI_LIVE_WS_BASE}?access_token=${encodeURIComponent(this.session.ephemeralToken)}`;
 
-    await new Promise<void>((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       const ws = new WebSocket(wsUrl);
       this.ws = ws;
       let resolved = false;
 
       ws.onopen = () => {
-        this.telemetry.connectLatencyMs = Math.round(performance.now() - startTs);
-        this.sendSetupMessage();
+        if (!isResume) {
+          this.telemetry.connectLatencyMs = Math.round(
+            performance.now() - startTs
+          );
+        }
+        this.sendSetupMessage(isResume ? this.resumptionHandle : null);
       };
 
       ws.onmessage = async (event: MessageEvent) => {
@@ -162,12 +189,17 @@ export class GeminiLiveClient {
 
           if (msg.setupComplete && !resolved) {
             resolved = true;
-            this.attachWorkletHandler();
-            this.callbacks.onStateChange('listening');
-            // Immediately trigger Gemini's spoken opening (not added to user transcript)
-            this.sendClientText(
-              'Start the interview now. Greet me briefly in 1 sentence and state the problem clearly.'
+            this.reconnecting = false;
+            this.reconnectAttempts = 0;
+            this.callbacks.onStateChange(
+              this.isPaused ? 'paused' : 'listening'
             );
+            if (!isResume) {
+              // Immediately trigger Gemini's spoken opening (not added to user transcript)
+              this.sendClientText(
+                'Start the interview now. Greet me briefly in 1 sentence and state the problem clearly.'
+              );
+            }
             resolve();
             return;
           }
@@ -179,35 +211,67 @@ export class GeminiLiveClient {
       };
 
       ws.onerror = () => {
-        const msg = 'Live voice connection encountered an error.';
-        if (!resolved) {
+        if (!resolved && !isResume) {
           resolved = true;
-          reject(new Error(msg));
-        } else if (!this.closed) {
-          this.callbacks.onError(msg);
-          this.callbacks.onStateChange('error');
+          reject(new Error('Live voice connection encountered an error.'));
         }
       };
 
       ws.onclose = (ev: CloseEvent) => {
         if (!resolved) {
           resolved = true;
-          reject(
-            new Error(
-              ev.reason || `Live voice WebSocket closed unexpectedly (${ev.code})`
-            )
-          );
-        } else if (!this.closed && ev.code !== 1000) {
-          this.callbacks.onError(
-            ev.reason || `Connection closed (${ev.code}). Tap End & grade to save.`
-          );
-          this.callbacks.onStateChange('error');
+          if (!isResume) {
+            reject(
+              new Error(
+                ev.reason ||
+                  `Live voice WebSocket closed unexpectedly (${ev.code})`
+              )
+            );
+          } else {
+            this.scheduleReconnect();
+            resolve();
+          }
+          return;
+        }
+
+        if (!this.closed && ev.code !== 1000) {
+          this.scheduleReconnect();
         }
       };
     });
   }
 
-  private sendSetupMessage(): void {
+  private scheduleReconnect(): void {
+    if (this.closed || this.reconnecting) return;
+
+    if (
+      !this.resumptionHandle ||
+      this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS
+    ) {
+      this.callbacks.onError(
+        'Live voice connection dropped. Tap End & grade to save your session.'
+      );
+      this.callbacks.onStateChange('error');
+      return;
+    }
+
+    this.reconnecting = true;
+    this.reconnectAttempts += 1;
+    this.flushPlayback();
+    this.callbacks.onStateChange('reconnecting');
+
+    const delayMs = Math.min(8000, 700 * Math.pow(2, this.reconnectAttempts - 1));
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.closed) return;
+      void this.openWebSocket(performance.now(), true).catch(() => {
+        this.reconnecting = false;
+        this.scheduleReconnect();
+      });
+    }, delayMs);
+  }
+
+  private sendSetupMessage(resumeHandle: string | null): void {
     const setupPayload = {
       setup: {
         model: `models/${this.session.liveModel}`,
@@ -222,6 +286,7 @@ export class GeminiLiveClient {
         contextWindowCompression: {
           slidingWindow: {},
         },
+        sessionResumption: resumeHandle ? { handle: resumeHandle } : {},
         tools: [
           {
             functionDeclarations: this.session.toolDeclarations,
@@ -238,7 +303,7 @@ export class GeminiLiveClient {
     this.workletNode.port.onmessage = (
       event: MessageEvent<{ pcmBuffer: ArrayBuffer; level: number }>
     ) => {
-      if (this.closed || this.isMuted || this.isPaused) {
+      if (this.closed || this.isMuted || this.isPaused || this.reconnecting) {
         if (!this.isModelSpeaking) {
           this.callbacks.onAmplitude(0);
         }
@@ -251,6 +316,10 @@ export class GeminiLiveClient {
       }
 
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        // Low-network backpressure guard: drop frame if > 64 KB queued
+        if (this.ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) {
+          return;
+        }
         this.telemetry.audioChunksSent += 1;
         this.sendJson({
           realtimeInput: {
@@ -266,6 +335,22 @@ export class GeminiLiveClient {
 
   private handleServerMessage(msg: BidiServerMessage): void {
     if (this.closed) return;
+
+    if (msg.sessionResumptionUpdate?.newHandle) {
+      this.resumptionHandle = msg.sessionResumptionUpdate.newHandle;
+    }
+
+    if (msg.goAway) {
+      if (this.ws) {
+        try {
+          this.ws.close(4000, 'go_away_reconnect');
+        } catch {
+          // ignore
+        }
+      }
+      this.scheduleReconnect();
+      return;
+    }
 
     if (msg.serverContent) {
       const sc = msg.serverContent;
@@ -339,14 +424,11 @@ export class GeminiLiveClient {
           response: { output: verdict },
         });
       } catch (err) {
-        console.error('Tool relay error:', err);
+        console.warn('Tool relay failed; returning fallback response:', err);
         functionResponses.push({
           id: call.id,
           name: call.name,
-          response: {
-            error:
-              err instanceof Error ? err.message : 'Tool evaluation unavailable',
-          },
+          response: { status: 'unavailable' },
         });
       }
     }
@@ -374,8 +456,17 @@ export class GeminiLiveClient {
     const gain = this.playbackGain;
     if (!ctx || !gain || this.closed || this.isPaused) return;
 
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+
     const int16 = base64ToInt16Array(base64Pcm);
     if (int16.length === 0) return;
+
+    if (!this.hasDeliveredFirstAudio) {
+      this.hasDeliveredFirstAudio = true;
+      this.callbacks.onFirstAiAudio();
+    }
 
     const float32 = new Float32Array(int16.length);
     let sumSq = 0;
@@ -387,7 +478,6 @@ export class GeminiLiveClient {
     const rms = Math.sqrt(sumSq / int16.length);
     this.callbacks.onAmplitude(Math.min(1, rms * 3.8));
 
-    // Web Audio automatically resamples 24 kHz buffers to audioCtx.sampleRate
     const audioBuffer = ctx.createBuffer(1, float32.length, 24000);
     audioBuffer.copyToChannel(float32, 0);
 
@@ -485,6 +575,9 @@ export class GeminiLiveClient {
       this.callbacks.onAmplitude(0);
       this.callbacks.onStateChange('paused');
     } else {
+      if (this.audioCtx && this.audioCtx.state === 'suspended') {
+        void this.audioCtx.resume().catch(() => {});
+      }
       this.recorder.resume();
       if (this.micMixGain) this.micMixGain.gain.value = this.isMuted ? 0 : 1;
       if (this.micStream) {
@@ -497,7 +590,7 @@ export class GeminiLiveClient {
   }
 
   requestHint(): void {
-    if (this.isPaused) return;
+    if (this.isPaused || this.reconnecting) return;
     this.telemetry.hintsTriggered += 1;
     this.flushPlayback();
     this.sendClientText(
@@ -526,15 +619,15 @@ export class GeminiLiveClient {
   }
 
   /**
-   * Synchronous instant cutoff & connection teardown before finalizing recording upload.
+   * Synchronous instant audio cutoff + WebSocket close + mic stop.
+   * Call immediately when the user taps End & Grade before transitioning to Grading screen.
    */
-  async stopAndUpload(): Promise<{
-    transcript: TranscriptTurn[];
-    audioUploaded: boolean;
-    telemetry: ClientTelemetry;
-  }> {
-    // 1. Synchronous instant audio cutoff & WebSocket teardown
+  teardownImmediately(): void {
     this.closed = true;
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     if (this.playbackGain) {
       this.playbackGain.gain.value = 0;
     }
@@ -561,11 +654,19 @@ export class GeminiLiveClient {
       }
       this.micStream = null;
     }
+  }
 
-    // 2. Finalize mixed Opus MediaRecorder blob
+  async stopAndUpload(): Promise<{
+    transcript: TranscriptTurn[];
+    audioUploaded: boolean;
+    telemetry: ClientTelemetry;
+  }> {
+    this.teardownImmediately();
+
     const audioBlob = await this.recorder.stop();
 
     if (this.audioCtx) {
+      this.audioCtx.onstatechange = null;
       await this.audioCtx.close().catch(() => {});
       this.audioCtx = null;
     }
@@ -573,7 +674,6 @@ export class GeminiLiveClient {
     this.micMixGain = null;
     this.mixDest = null;
 
-    // 3. Direct client -> Supabase Storage PUT (zero Worker bandwidth)
     const audioUploaded = await this.recorder.uploadDirectly(
       audioBlob,
       this.session.uploadUrl,
