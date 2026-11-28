@@ -2576,3 +2576,317 @@ input {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Clean Frameless Logo, Google Sans Wordmark, Streak Pill, Test on App CTA,
+   and Focused Apple HIG Drills List
+   ========================================================================== */
+.brand-mark-clean {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+.nav-brand-name {
+  font-family: 'Google Sans', 'Product Sans', -apple-system, BlinkMacSystemFont,
+    sans-serif;
+  font-size: 1.32rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.sidebar-brand {
+  gap: 10px;
+  padding: 6px 10px;
+}
+
+.sidebar-app-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease,
+    transform 0.12s ease;
+}
+
+.sidebar-app-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(40, 215, 99, 0.45);
+  transform: translateY(-1px);
+}
+
+.sidebar-app-icon {
+  color: var(--vocl-green);
+  flex-shrink: 0;
+}
+
+.sidebar-app-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sidebar-app-copy strong {
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.sidebar-app-copy span {
+  font-size: 0.72rem;
+  color: rgba(235, 235, 245, 0.52);
+}
+
+.mobile-app-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* Apple HIG Typography Refinements */
+.view-title {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  font-size: 2.125rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+}
+
+.view-subtitle {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: rgba(235, 235, 245, 0.56);
+}
+
+/* Duolingo-Style Daily Streak Pill */
+.streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(28, 28, 30, 0.78);
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.streak-active {
+  background: rgba(255, 159, 10, 0.12);
+  border-color: rgba(255, 159, 10, 0.36);
+  color: #ffb340;
+}
+
+.streak-active .streak-flame {
+  color: #ff9f0a;
+}
+
+.streak-idle {
+  color: rgba(235, 235, 245, 0.6);
+}
+
+.streak-idle .streak-flame {
+  color: rgba(235, 235, 245, 0.38);
+}
+
+/* Focused, Calm Drills Toolbar & List */
+.drills-workspace {
+  max-width: 1040px;
+}
+
+.drills-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.difficulty-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 10px;
+  background: #111114;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.diff-seg-btn {
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: rgba(235, 235, 245, 0.55);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.diff-seg-btn:hover {
+  color: #ffffff;
+}
+
+.diff-seg-btn.active {
+  background: #242428;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.focused-drill-list {
+  background: var(--vocl-surface);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.focused-drill-row {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.focused-drill-row:last-child {
+  border-bottom: none;
+}
+
+.focused-drill-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.focused-drill-row:hover .focused-row-chevron {
+  color: #ffffff;
+  transform: translateX(2px);
+}
+
+.focused-row-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.focused-row-title {
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: #ffffff;
+  line-height: 1.3;
+}
+
+.focused-row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: rgba(235, 235, 245, 0.5);
+}
+
+.focused-row-cat {
+  color: rgba(235, 235, 245, 0.72);
+  font-weight: 500;
+}
+
+.focused-row-tag {
+  color: rgba(235, 235, 245, 0.42);
+}
+
+.focused-row-right {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-shrink: 0;
+}
+
+.focused-diff-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  min-width: 68px;
+}
+
+.focused-diff-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dot-easy {
+  background: var(--vocl-green);
+}
+
+.dot-medium {
+  background: var(--vocl-amber);
+}
+
+.dot-hard {
+  background: var(--vocl-red);
+}
+
+.diff-text-easy {
+  color: var(--vocl-green);
+}
+
+.diff-text-medium {
+  color: var(--vocl-amber);
+}
+
+.diff-text-hard {
+  color: var(--vocl-red-soft);
+}
+
+.focused-row-time {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(235, 235, 245, 0.45);
+  min-width: 30px;
+  text-align: right;
+}
+
+.focused-row-chevron {
+  color: rgba(235, 235, 245, 0.28);
+  transition: transform 0.14s ease, color 0.14s ease;
+}
+
+@media (max-width: 640px) {
+  .focused-drill-row {
+    padding: 14px 16px;
+  }
+
+  .focused-row-right {
+    gap: 10px;
+  }
+
+  .focused-diff-label {
+    min-width: auto;
+  }
+}

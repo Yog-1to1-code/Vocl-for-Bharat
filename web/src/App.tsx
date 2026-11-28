@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Download, Headphones, User } from 'lucide-react';
+import { Award, Headphones, Smartphone, User } from 'lucide-react';
 import { AutopsyScorecard } from './components/AutopsyScorecard';
 import { DrillBrowser } from './components/DrillBrowser';
 import { GradesView } from './components/GradesView';
@@ -16,6 +16,7 @@ import {
 import { GeminiLiveClient } from './lib/geminiLive';
 import {
   clearSavedSessions,
+  computeDailyStreak,
   getStoredJudgeCode,
   loadSavedSessions,
   saveCompletedSession,
@@ -89,24 +90,10 @@ export function App() {
     };
   }, []);
 
-  const sidebarSummary = useMemo(() => {
-    const count = savedSessions.length;
-    const avg =
-      count > 0
-        ? Math.round(
-            (savedSessions.reduce(
-              (acc, s) => acc + s.scorecard.overallScore,
-              0
-            ) /
-              count) *
-              10
-          ) / 10
-        : null;
-    const mins = Math.round(
-      savedSessions.reduce((acc, s) => acc + s.durationSec, 0) / 60
-    );
-    return { count, avg, mins };
-  }, [savedSessions]);
+  const { streakDays, completedToday } = useMemo(
+    () => computeDailyStreak(savedSessions),
+    [savedSessions]
+  );
 
   const handleSelectProblem = useCallback((problem: Problem) => {
     setSelectedProblem(problem);
@@ -341,17 +328,12 @@ export function App() {
             className="sidebar-brand"
             onClick={() => navigateTab('drills')}
           >
-            <span className="brand-mark-sm">
-              <img
-                src="/vocl-icon.svg"
-                alt="Vocl"
-                className="brand-mark-img"
-              />
-            </span>
-            <div>
-              <span className="nav-brand-name">Vocl</span>
-              <span className="sidebar-brand-tag mono">BUILD FOR BHARAT</span>
-            </div>
+            <img
+              src="/vocl-mark.svg"
+              alt="Vocl"
+              className="brand-mark-clean"
+            />
+            <span className="nav-brand-name">Vocl</span>
           </button>
 
           <nav className="sidebar-nav" role="tablist">
@@ -366,7 +348,6 @@ export function App() {
             >
               <Headphones size={18} />
               <span>Drills</span>
-              <span className="sidebar-pill mono">{problems.length}</span>
             </button>
 
             <button
@@ -381,7 +362,7 @@ export function App() {
               <Award size={18} />
               <span>Grades</span>
               {savedSessions.length > 0 && (
-                <span className="sidebar-pill sidebar-pill-green mono">
+                <span className="sidebar-pill sidebar-pill-green">
                   {savedSessions.length}
                 </span>
               )}
@@ -402,25 +383,18 @@ export function App() {
           </nav>
         </div>
 
-        <div className="sidebar-summary-card">
-          <span className="section-label mono">SESSION SUMMARY</span>
-          <div className="sidebar-stats-row mono">
-            <div>
-              <strong>{sidebarSummary.count}</strong>
-              <span>Drills</span>
-            </div>
-            <div>
-              <strong className="tone-good">
-                {sidebarSummary.avg !== null ? `${sidebarSummary.avg}` : '—'}
-              </strong>
-              <span>Avg /10</span>
-            </div>
-            <div>
-              <strong>{sidebarSummary.mins}m</strong>
-              <span>Spoken</span>
-            </div>
+        <a
+          href={APK_RELEASE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="sidebar-app-btn"
+        >
+          <Smartphone size={17} className="sidebar-app-icon" />
+          <div className="sidebar-app-copy">
+            <strong>Test on App</strong>
+            <span>Android Pocket Mode</span>
           </div>
-        </div>
+        </a>
       </aside>
 
       {/* Mobile Top Brand Header (< 1024px, shown on tab views) */}
@@ -431,19 +405,22 @@ export function App() {
             className="nav-brand-btn"
             onClick={() => navigateTab('drills')}
           >
-            <span className="brand-mark-sm">
-              <img
-                src="/vocl-icon.svg"
-                alt="Vocl"
-                className="brand-mark-img"
-              />
-            </span>
+            <img
+              src="/vocl-mark.svg"
+              alt="Vocl"
+              className="brand-mark-clean"
+            />
             <span className="nav-brand-name">Vocl</span>
           </button>
-          <span className="pill-badge mono">
-            <span className="live-dot" />
-            VOICE READY
-          </span>
+          <a
+            href={APK_RELEASE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mobile-app-link"
+          >
+            <Smartphone size={14} />
+            <span>Test on App</span>
+          </a>
         </header>
       )}
 
@@ -488,22 +465,12 @@ export function App() {
           <DrillBrowser
             problems={problems}
             loading={loadingProblems}
+            streakDays={streakDays}
+            completedToday={completedToday}
             onSelectProblem={handleSelectProblem}
           />
         )}
       </div>
-
-      {/* Floating Bottom-Right Android APK Capsule (hidden during live call & grading) */}
-      <a
-        href={APK_RELEASE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`floating-apk-pill ${screen === 'tabs' ? 'above-mobile-nav' : ''}`}
-        aria-label="Download Hackathon Android APK for locked-screen Pocket Mode"
-      >
-        <Download size={14} className="floating-apk-icon" />
-        <span>Get Android APK</span>
-      </a>
 
       {/* Mobile Bottom 3-Tab Navigation Bar (< 1024px) */}
       {screen === 'tabs' && (

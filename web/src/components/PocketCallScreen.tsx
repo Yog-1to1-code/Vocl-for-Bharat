@@ -128,7 +128,7 @@ export function PocketCallScreen({
             />
             <div className="audio-core">
               <img
-                src="/vocl-icon.svg"
+                src="/vocl-mark.svg"
                 alt="Vocl"
                 className="orb-brand-mark"
               />

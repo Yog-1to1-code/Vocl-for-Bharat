@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpRight, Clock, Search } from 'lucide-react';
+import { ChevronRight, Flame, Search } from 'lucide-react';
 import type { Problem, ProblemCategory, ProblemDifficulty } from '../types';
 
 interface DrillBrowserProps {
   problems: Problem[];
   loading: boolean;
+  streakDays: number;
+  completedToday: boolean;
   onSelectProblem: (problem: Problem) => void;
 }
 
@@ -26,6 +28,8 @@ const DIFFICULTIES: Array<'All' | ProblemDifficulty> = [
 export function DrillBrowser({
   problems,
   loading,
+  streakDays,
+  completedToday,
   onSelectProblem,
 }: DrillBrowserProps) {
   const [query, setQuery] = useState('');
@@ -41,51 +45,63 @@ export function DrillBrowser({
       return (
         p.title.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
-        p.tags.some((t) => t.toLowerCase().includes(q)) ||
-        p.prompt.toLowerCase().includes(q)
+        p.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
   }, [problems, query, category, difficulty]);
 
   return (
-    <div className="workspace-container">
+    <div className="workspace-container drills-workspace">
       <header className="view-hero-header">
         <div>
-          <h1 className="view-title">Interview drills</h1>
+          <h1 className="view-title">Drills</h1>
           <p className="view-subtitle">
-            Hands-free Socratic voice practice · Indian English &amp; Hinglish
+            Choose a topic and think out loud in English or Hinglish.
           </p>
         </div>
-        <span className="pill-badge mono">
-          <span className="live-dot" />
-          {filtered.length} / {problems.length} DRILLS
-        </span>
+
+        <div
+          className={`streak-pill ${
+            streakDays > 0 ? 'streak-active' : 'streak-idle'
+          }`}
+          title={
+            completedToday
+              ? 'Daily goal completed!'
+              : 'Complete 1 drill today to extend your streak'
+          }
+        >
+          <Flame size={15} className="streak-flame" />
+          <span className="streak-count">
+            {streakDays} {streakDays === 1 ? 'day' : 'days'} streak
+          </span>
+        </div>
       </header>
 
-      <section className="toolbar-card" aria-label="Filter drills">
+      {/* Clean Filter Bar */}
+      <section className="drills-toolbar" aria-label="Filter drills">
         <div className="toolbar-top-row">
           <div className="search-box toolbar-search">
-            <Search size={17} className="search-icon" />
+            <Search size={16} className="search-icon" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search DSA, UPI Ledger, K8s OOM, ACID..."
+              placeholder="Search drills, topics, or tags…"
               aria-label="Search interview drills"
             />
           </div>
 
-          <div className="difficulty-row" aria-label="Difficulty filter">
+          <div className="difficulty-segmented" aria-label="Difficulty filter">
             {DIFFICULTIES.map((diff) => (
               <button
                 key={diff}
                 type="button"
-                className={`diff-pill mono ${
+                className={`diff-seg-btn ${
                   difficulty === diff ? 'active' : ''
                 }`}
                 onClick={() => setDifficulty(diff)}
               >
-                {diff === 'All' ? 'ALL' : diff.toUpperCase()}
+                {diff}
               </button>
             ))}
           </div>
@@ -107,45 +123,47 @@ export function DrillBrowser({
         </div>
       </section>
 
+      {/* Focused, Decluttered Drill List */}
       {loading ? (
-        <div className="empty-state">Loading interview drills...</div>
+        <div className="empty-state">Loading drills…</div>
       ) : filtered.length === 0 ? (
         <div className="empty-state">
-          No drills match your filters. Try clearing your search query.
+          No drills match your current filters.
         </div>
       ) : (
-        <main className="drill-card-grid">
+        <main className="focused-drill-list" aria-label="Available drills">
           {filtered.map((problem) => (
             <button
               key={problem.id}
               type="button"
-              className="drill-grid-card"
+              className="focused-drill-row"
               onClick={() => onSelectProblem(problem)}
             >
-              <div className="drill-card-head">
-                <span className="tag-chip">{problem.category}</span>
-                <span
-                  className={`diff-badge-xs mono diff-pill-${problem.difficulty.toLowerCase()}`}
-                >
-                  {problem.difficulty.toUpperCase()}
-                </span>
-              </div>
-
-              <h2 className="drill-grid-title">{problem.title}</h2>
-              <p className="drill-grid-excerpt">{problem.prompt}</p>
-
-              <div className="drill-grid-footer">
-                <div className="drill-grid-tags">
+              <div className="focused-row-left">
+                <span className="focused-row-title">{problem.title}</span>
+                <div className="focused-row-meta">
+                  <span className="focused-row-cat">{problem.category}</span>
                   {problem.tags.slice(0, 2).map((tag) => (
-                    <span key={tag} className="sub-tag-pill">
-                      {tag}
+                    <span key={tag} className="focused-row-tag">
+                      · {tag}
                     </span>
                   ))}
                 </div>
-                <span className="drill-grid-time mono">
-                  <Clock size={12} /> {problem.estimatedMinutes}m
-                  <ArrowUpRight size={14} className="card-arrow" />
+              </div>
+
+              <div className="focused-row-right">
+                <span
+                  className={`focused-diff-label diff-text-${problem.difficulty.toLowerCase()}`}
+                >
+                  <span
+                    className={`focused-diff-dot dot-${problem.difficulty.toLowerCase()}`}
+                  />
+                  {problem.difficulty}
                 </span>
+                <span className="focused-row-time">
+                  {problem.estimatedMinutes}m
+                </span>
+                <ChevronRight size={17} className="focused-row-chevron" />
               </div>
             </button>
           ))}
