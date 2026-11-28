@@ -9,8 +9,9 @@ import type {
 } from './types';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const GEMINI_AUTH_API_BASE = 'https://generativelanguage.googleapis.com/v1alpha';
 const GEMINI_LIVE_WS_BASE =
-  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained';
 
 export function getLiveModel(env: Env): string {
   return env.GEMINI_LIVE_MODEL?.trim() || 'gemini-3.8-live';
@@ -30,32 +31,39 @@ interface AuthTokenApiResponse {
 }
 
 /**
- * Mints a single-use Gemini Live Ephemeral Token via v1beta auth_tokens REST endpoint.
+ * Mints a single-use Gemini Live Ephemeral Token via v1alpha auth_tokens REST endpoint.
  * - uses: 1
  * - newSessionExpireTime: +2 minutes
  * - expireTime: +20 minutes
  */
 export async function mintEphemeralToken(env: Env): Promise<string> {
+  const apiKey = env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('Missing GEMINI_API_KEY secret in Worker environment');
+  }
+
   const now = Date.now();
   const newSessionExpireTime = new Date(now + 2 * 60 * 1000).toISOString();
   const expireTime = new Date(now + 20 * 60 * 1000).toISOString();
 
-  const res = await fetch(`${GEMINI_API_BASE}/auth_tokens`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': env.GEMINI_API_KEY,
-    },
-    body: JSON.stringify({
-      uses: 1,
-      expireTime,
-      newSessionExpireTime,
-    }),
-  });
+  const res = await fetch(
+    `${GEMINI_AUTH_API_BASE}/auth_tokens?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        uses: 1,
+        expireTime,
+        newSessionExpireTime,
+      }),
+    }
+  );
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Gemini ephemeral token mint failed (${res.status}): ${errText}`);
+    throw new Error(`HTTP ${res.status}: ${errText}`);
   }
 
   const data = (await res.json()) as AuthTokenApiResponse;

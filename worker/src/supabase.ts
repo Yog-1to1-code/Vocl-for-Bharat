@@ -7,16 +7,17 @@ import type {
 } from './types';
 
 function supabaseHeaders(env: Env, extra?: Record<string, string>): HeadersInit {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
   return {
-    apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-    Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+    apikey: key,
+    Authorization: `Bearer ${key}`,
     'Content-Type': 'application/json',
     ...extra,
   };
 }
 
 function baseUrl(env: Env): string {
-  return env.SUPABASE_URL.replace(/\/+$/, '');
+  return (env.SUPABASE_URL?.trim() || '').replace(/\/+$/, '');
 }
 
 export interface RateLimitResult {
@@ -122,12 +123,7 @@ export async function createSignedRecordingUploadUrl(
 
   const res = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-      'Content-Type': 'application/json',
-      'x-upsert': 'true',
-    },
+    headers: supabaseHeaders(env, { 'x-upsert': 'true' }),
     body: JSON.stringify({}),
   });
 

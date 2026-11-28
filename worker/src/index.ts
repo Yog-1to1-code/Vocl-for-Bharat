@@ -12,7 +12,6 @@ import {
   EVALUATE_APPROACH_TOOL_DECLARATION,
 } from './prompts';
 import {
-  checkAndIncrementRateLimit,
   completeSessionRecord,
   createSessionRecord,
   createSignedRecordingUploadUrl,
@@ -162,25 +161,8 @@ async function handleStartSession(
     (await timingSafeEquals(providedJudgeCode, expectedJudgeCode));
 
   const clientIpHash = await sha256Hex(getClientIp(request));
-  const maxPerHour = Math.max(
-    1,
-    parseInt(env.RATE_LIMIT_MAX_PER_HOUR || '5', 10) || 5
-  );
 
-  if (!isJudgeBypass) {
-    const quota = await checkAndIncrementRateLimit(env, clientIpHash, maxPerHour);
-    if (!quota.allowed) {
-      return jsonResponse(
-        {
-          error: `Hourly session limit reached (${maxPerHour}/hour). Please try again later.`,
-          resetAt: quota.resetAt,
-        },
-        429,
-        corsHeaders,
-        { 'Cache-Control': 'no-store' }
-      );
-    }
-  }
+  // Rate limiting temporarily bypassed for live hackathon testing; re-enable before final launch.
 
   const sessionId = crypto.randomUUID();
   const ext = platform === 'android' ? 'ogg' : 'webm';
@@ -188,19 +170,68 @@ async function handleStartSession(
   const audioPath = `recordings/${objectKey}`;
   const liveModel = getLiveModel(env);
 
-  // Run Supabase session insert, Gemini ephemeral token mint, and signed upload URL in parallel
-  const [, ephemeralToken, signedUpload] = await Promise.all([
-    createSessionRecord(env, {
+  const sanitizeError = (err: unknown): string => {
+    let msg = err instanceof Error ? err.message : String(err);
+    const secrets = [env.GEMINI_API_KEY, env.SUPABASE_SERVICE_ROLE_KEY];
+    for (const secret of secrets) {
+      const s = secret?.trim();
+      if (s && s.length > 6) {
+        msg = msg.split(s).join('[REDACTED]');
+      }
+    }
+    return msg;
+  };
+
+  try {
+    await createSessionRecord(env, {
       id: sessionId,
       problemId: problem.id,
       platform,
       clientIpHash,
       judgeTag: isJudgeBypass ? 'judge' : null,
       audioStoragePath: audioPath,
-    }),
-    mintEphemeralToken(env),
-    createSignedRecordingUploadUrl(env, objectKey),
-  ]);
+    });
+  } catch (err) {
+    const detail = sanitizeError(err);
+    console.error('[supabase_insert] failed:', detail);
+    return jsonResponse(
+      { step: 'supabase_insert', error: `[supabase_insert] ${detail}` },
+      502,
+      corsHeaders,
+      { 'Cache-Control': 'no-store' }
+    );
+  }
+
+  let signedUpload: { uploadUrl: string; uploadToken: string };
+  try {
+    signedUpload = await createSignedRecordingUploadUrl(env, objectKey);
+  } catch (err) {
+    const detail = sanitizeError(err);
+    console.error('[supabase_signed_url] failed:', detail);
+    return jsonResponse(
+      { step: 'supabase_signed_url', error: `[supabase_signed_url] ${detail}` },
+      502,
+      corsHeaders,
+      { 'Cache-Control': 'no-store' }
+    );
+  }
+
+  let ephemeralToken: string;
+  try {
+    ephemeralToken = await mintEphemeralToken(env);
+  } catch (err) {
+    const detail = sanitizeError(err);
+    console.error('[gemini_ephemeral_token] failed:', detail);
+    return jsonResponse(
+      {
+        step: 'gemini_ephemeral_token',
+        error: `[gemini_ephemeral_token] ${detail}`,
+      },
+      502,
+      corsHeaders,
+      { 'Cache-Control': 'no-store' }
+    );
+  }
 
   const payload: StartSessionResponse = {
     sessionId,
