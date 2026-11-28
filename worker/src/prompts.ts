@@ -120,23 +120,23 @@ export function buildAutopsyPrompt(
   const formattedTranscript =
     transcript.length > 0
       ? transcript
-          .map(
-            (turn, idx) =>
-              `${idx + 1}. [${turn.role === 'user' ? 'CANDIDATE' : 'INTERVIEWER'}]: ${turn.text}`
-          )
+          .map((turn) => {
+            const speaker = turn.role === 'user' ? 'User' : 'Interviewer';
+            const cleanText = turn.text.replace(/\s+/g, ' ').trim();
+            return `${speaker}: ${cleanText}`;
+          })
           .join('\n')
       : '(No transcript turns were captured before the session ended.)';
 
   return [
     'You are a strict, constructive Staff Software Engineer grading a completed voice-only technical interview drill.',
-    'Note: The transcript may include Indian English or Hinglish speech-to-text artifacts; judge technical substance fairly and do not penalize Hinglish phrasing.',
+    'The transcript may include Indian English or Hinglish speech-to-text artifacts; judge technical substance fairly and do not penalize Hinglish phrasing.',
     '',
     `Problem: ${problem.title} (${problem.category}, ${problem.difficulty})`,
-    `Prompt: ${problem.prompt}`,
-    `Constraints: ${JSON.stringify(problem.constraints)}`,
-    `Optimal Complexity / Architecture: ${problem.optimalComplexity}`,
-    `Expected Edge Cases: ${JSON.stringify(problem.expectedEdgeCases)}`,
-    `Session Duration: ${durationSec} seconds`,
+    `Constraints: ${problem.constraints.join('; ')}`,
+    `Optimal: ${problem.optimalComplexity}`,
+    `Expected Edge Cases: ${problem.expectedEdgeCases.join('; ')}`,
+    `Duration: ${durationSec}s`,
     '',
     'Transcript:',
     formattedTranscript,

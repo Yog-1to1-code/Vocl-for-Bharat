@@ -335,18 +335,22 @@ async function handleEndSession(
 
   const durationSec = Math.max(0, Math.round(Number(body.durationSec) || 0));
   const transcript = Array.isArray(body.transcript) ? body.transcript : [];
-  const scorecard = await generateAutopsyScorecard(
+  const { scorecard, gradingError } = await generateAutopsyScorecard(
     env,
     problem,
     transcript,
     durationSec
   );
 
-  const telemetry = {
+  const telemetry: Record<string, unknown> = {
     ...(body.clientTelemetry ?? {}),
     audioUploaded: Boolean(body.audioUploaded),
     transcriptTurns: transcript.length,
+    evalModel: getEvalModel(env),
   };
+  if (gradingError) {
+    telemetry.grading_error = gradingError;
+  }
 
   ctx.waitUntil(
     completeSessionRecord(env, {
