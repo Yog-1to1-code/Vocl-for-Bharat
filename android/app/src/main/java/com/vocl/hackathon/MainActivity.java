@@ -1,218 +1,158 @@
 package com.vocl.hackathon;
 
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.View;
-import android.widget.EditText;
-import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
+import androidx.fragment.app.Fragment;
+import androidx.viewpager2.adapter.FragmentStateAdapter;
+import androidx.viewpager2.widget.ViewPager2;
 
+import com.vocl.hackathon.data.AuthSessionStore;
 import com.vocl.hackathon.model.Models;
-import com.vocl.hackathon.network.WorkerApiClient;
 import com.vocl.hackathon.service.PocketModeForegroundService;
-import com.vocl.hackathon.ui.DrillAdapter;
+import com.vocl.hackathon.ui.DrillsFragment;
+import com.vocl.hackathon.ui.GradesFragment;
+import com.vocl.hackathon.ui.ProfileFragment;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity
+        implements PocketModeForegroundService.SnapshotListener {
 
-    private static final String[] CATEGORIES = {
-            "All", "DSA", "System Design", "DevOps", "CS Fundamentals"
-    };
-    private static final String[] DIFFICULTIES = {
-            "All", "Easy", "Medium", "Hard"
-    };
+    private ViewPager2 viewPager;
+    private View cardResumeLiveDrill;
+    private TextView tvFloatingProblemTitle;
+    private TextView tvFloatingTimer;
 
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private final List<Models.Problem> allProblems = new ArrayList<>();
-
-    private DrillAdapter adapter;
-    private TextView tvDrillCountBadge;
-    private TextView tvEmptyDrills;
-    private LinearLayout layoutCategoryChips;
-    private LinearLayout layoutDifficultyChips;
-
-    private String query = "";
-    private String selectedCategory = "All";
-    private String selectedDifficulty = "All";
+    private ImageView ivTabDrills, ivTabGrades, ivTabProfile;
+    private ImageView dotTabDrills, dotTabGrades, dotTabProfile;
+    private TextView tvTabDrills, tvTabGrades, tvTabProfile;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        if (!AuthSessionStore.hasActiveSession(this)) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_main);
 
-        tvDrillCountBadge = findViewById(R.id.tvDrillCountBadge);
-        tvEmptyDrills = findViewById(R.id.tvEmptyDrills);
-        layoutCategoryChips = findViewById(R.id.layoutCategoryChips);
-        layoutDifficultyChips = findViewById(R.id.layoutDifficultyChips);
-        EditText etSearch = findViewById(R.id.etSearchDrills);
-        RecyclerView rvDrills = findViewById(R.id.rvDrills);
+        viewPager = findViewById(R.id.viewPager);
+        cardResumeLiveDrill = findViewById(R.id.cardResumeLiveDrill);
+        tvFloatingProblemTitle = findViewById(R.id.tvFloatingProblemTitle);
+        tvFloatingTimer = findViewById(R.id.tvFloatingTimer);
 
-        adapter = new DrillAdapter(problem -> {
-            try {
-                Intent intent = new Intent(this, ProblemBriefActivity.class);
-                intent.putExtra(ProblemBriefActivity.EXTRA_PROBLEM_JSON, problem.toJson().toString());
-                startActivity(intent);
-            } catch (Exception ignored) {}
-        });
+        ivTabDrills = findViewById(R.id.ivTabDrills);
+        ivTabGrades = findViewById(R.id.ivTabGrades);
+        ivTabProfile = findViewById(R.id.ivTabProfile);
+        dotTabDrills = findViewById(R.id.dotTabDrills);
+        dotTabGrades = findViewById(R.id.dotTabGrades);
+        dotTabProfile = findViewById(R.id.dotTabProfile);
+        tvTabDrills = findViewById(R.id.tvTabDrills);
+        tvTabGrades = findViewById(R.id.tvTabGrades);
+        tvTabProfile = findViewById(R.id.tvTabProfile);
 
-        rvDrills.setLayoutManager(new LinearLayoutManager(this));
-        rvDrills.setAdapter(adapter);
-
-        etSearch.addTextChangedListener(new TextWatcher() {
+        viewPager.setAdapter(new FragmentStateAdapter(this) {
+            @NonNull
             @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                query = s != null ? s.toString() : "";
-                applyFilters();
+            public Fragment createFragment(int position) {
+                if (position == 1) return new GradesFragment();
+                if (position == 2) return new ProfileFragment();
+                return new DrillsFragment();
             }
 
             @Override
-            public void afterTextChanged(Editable s) {}
+            public int getItemCount() {
+                return 3;
+            }
+        });
+        viewPager.setOffscreenPageLimit(2);
+        viewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override
+            public void onPageSelected(int position) {
+                updateTabHighlight(position);
+            }
         });
 
-        renderFilterChips();
-        loadProblems();
+        findViewById(R.id.tabDrills).setOnClickListener(v -> viewPager.setCurrentItem(0, true));
+        findViewById(R.id.tabGrades).setOnClickListener(v -> viewPager.setCurrentItem(1, true));
+        findViewById(R.id.tabProfile).setOnClickListener(v -> viewPager.setCurrentItem(2, true));
+
+        cardResumeLiveDrill.setOnClickListener(v ->
+                startActivity(new Intent(this, LiveInterviewActivity.class)));
+
+        updateTabHighlight(0);
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
-        Models.PocketSessionSnapshot snap = PocketModeForegroundService.Store.get();
-        if (snap.state == Models.LiveSessionState.LISTENING
+    protected void onStart() {
+        super.onStart();
+        PocketModeForegroundService.Store.addListener(this);
+    }
+
+    @Override
+    protected void onStop() {
+        PocketModeForegroundService.Store.removeListener(this);
+        super.onStop();
+    }
+
+    @Override
+    public void onSnapshot(Models.PocketSessionSnapshot snap) {
+        if (cardResumeLiveDrill == null) return;
+        boolean active = snap.activeProblem != null
+                && (snap.state == Models.LiveSessionState.CONNECTING
+                || snap.state == Models.LiveSessionState.LISTENING
                 || snap.state == Models.LiveSessionState.SPEAKING
                 || snap.state == Models.LiveSessionState.ANALYZING
-                || snap.state == Models.LiveSessionState.CONNECTING) {
-            startActivity(new Intent(this, LiveInterviewActivity.class));
-        }
-    }
-
-    private void loadProblems() {
-        executor.execute(() -> {
-            List<Models.Problem> fetched = WorkerApiClient.fetchProblems(getApplicationContext());
-            runOnUiThread(() -> {
-                allProblems.clear();
-                allProblems.addAll(fetched);
-                tvDrillCountBadge.setText(allProblems.size() + " DRILLS");
-                applyFilters();
-            });
-        });
-    }
-
-    private void renderFilterChips() {
-        layoutCategoryChips.removeAllViews();
-        for (String cat : CATEGORIES) {
-            boolean active = cat.equals(selectedCategory);
-            TextView chip = createChip(cat, active, false);
-            chip.setOnClickListener(v -> {
-                selectedCategory = cat;
-                renderFilterChips();
-                applyFilters();
-            });
-            layoutCategoryChips.addView(chip);
-        }
-
-        layoutDifficultyChips.removeAllViews();
-        for (String diff : DIFFICULTIES) {
-            boolean active = diff.equals(selectedDifficulty);
-            String label = "All".equals(diff) ? "ANY DIFFICULTY" : diff.toUpperCase(Locale.US);
-            TextView chip = createChip(label, active, true);
-            chip.setOnClickListener(v -> {
-                selectedDifficulty = diff;
-                renderFilterChips();
-                applyFilters();
-            });
-            layoutDifficultyChips.addView(chip);
-        }
-    }
-
-    private TextView createChip(String text, boolean active, boolean monospace) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(monospace ? 11f : 12.5f);
-        if (monospace) {
-            tv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        } else {
-            tv.setTypeface(null, Typeface.BOLD);
-        }
-
-        int hPad = dp(14);
-        int vPad = dp(7);
-        tv.setPadding(hPad, vPad, hPad, vPad);
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        lp.setMarginEnd(dp(8));
-        tv.setLayoutParams(lp);
+                || snap.state == Models.LiveSessionState.PAUSED);
 
         if (active) {
-            tv.setBackgroundResource(R.drawable.bg_pill_white);
-            tv.setTextColor(Color.BLACK);
+            cardResumeLiveDrill.setVisibility(View.VISIBLE);
+            tvFloatingProblemTitle.setText(snap.activeProblem.title);
+            int mins = snap.elapsedSec / 60;
+            int secs = snap.elapsedSec % 60;
+            tvFloatingTimer.setText(String.format(Locale.US, "%02d:%02d", mins, secs));
         } else {
-            tv.setBackgroundResource(R.drawable.bg_pill_dark);
-            tv.setTextColor(ContextCompat.getColor(this, R.color.vocl_text_muted));
-        }
-        return tv;
-    }
-
-    private void applyFilters() {
-        String q = query.trim().toLowerCase(Locale.US);
-        List<Models.Problem> filtered = new ArrayList<>();
-        for (Models.Problem p : allProblems) {
-            if (!"All".equals(selectedCategory) && !selectedCategory.equals(p.category)) continue;
-            if (!"All".equals(selectedDifficulty) && !selectedDifficulty.equals(p.difficulty)) continue;
-            if (!q.isEmpty()) {
-                boolean match = p.title.toLowerCase(Locale.US).contains(q)
-                        || p.category.toLowerCase(Locale.US).contains(q)
-                        || p.prompt.toLowerCase(Locale.US).contains(q);
-                if (!match) {
-                    for (String tag : p.tags) {
-                        if (tag.toLowerCase(Locale.US).contains(q)) {
-                            match = true;
-                            break;
-                        }
-                    }
-                }
-                if (!match) continue;
-            }
-            filtered.add(p);
-        }
-
-        adapter.submitList(filtered);
-        if (filtered.isEmpty()) {
-            tvEmptyDrills.setVisibility(View.VISIBLE);
-            tvEmptyDrills.setText(allProblems.isEmpty()
-                    ? "Loading interview drills..."
-                    : "No drills match your filters.");
-        } else {
-            tvEmptyDrills.setVisibility(View.GONE);
+            cardResumeLiveDrill.setVisibility(View.GONE);
         }
     }
 
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+    public void switchToTab(int index) {
+        if (viewPager != null && index >= 0 && index < 3) {
+            viewPager.setCurrentItem(index, true);
+        }
     }
 
-    @Override
-    protected void onDestroy() {
-        executor.shutdownNow();
-        super.onDestroy();
+    private void updateTabHighlight(int activeIndex) {
+        int white = ContextCompat.getColor(this, R.color.vocl_text_primary);
+        int muted = ContextCompat.getColor(this, R.color.vocl_text_muted);
+
+        setTabState(ivTabDrills, dotTabDrills, tvTabDrills, activeIndex == 0, white, muted);
+        setTabState(ivTabGrades, dotTabGrades, tvTabGrades, activeIndex == 1, white, muted);
+        setTabState(ivTabProfile, dotTabProfile, tvTabProfile, activeIndex == 2, white, muted);
+    }
+
+    private static void setTabState(
+            ImageView icon,
+            ImageView dot,
+            TextView label,
+            boolean active,
+            int activeColor,
+            int inactiveColor
+    ) {
+        icon.setColorFilter(active ? activeColor : inactiveColor);
+        dot.setVisibility(active ? View.VISIBLE : View.INVISIBLE);
+        label.setTextColor(active ? activeColor : inactiveColor);
+        label.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
     }
 }

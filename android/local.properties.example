@@ -9,6 +9,10 @@ API_BASE_URL=https://vocl-hackathon-worker.your-subdomain.workers.dev
 # Optional: Judge bypass code matching Worker's JUDGE_BYPASS_CODE secret (leave blank for public APK)
 JUDGE_BYPASS_CODE=
 
+# Hackathon Supabase Auth (Email/Password + Google OAuth)
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_ANON_KEY=your_supabase_anon_key
+
 # Optional: Release APK signing keystore (used by `./gradlew assembleRelease`)
 # RELEASE_STORE_FILE=vocl-release.jks
 # RELEASE_STORE_PASSWORD=your_store_password

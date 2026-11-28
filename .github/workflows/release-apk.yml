@@ -91,6 +91,8 @@ jobs:
           API_BASE_URL: ${{ steps.meta.outputs.api_base_url }}
           VERSION_NAME: ${{ steps.meta.outputs.version_name }}
           JUDGE_BYPASS_CODE: ${{ secrets.JUDGE_BYPASS_CODE }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           chmod +x ./gradlew
           GRADLE_ARGS=("-PVERSION_NAME=${VERSION_NAME}" "-PVERSION_CODE=${GITHUB_RUN_NUMBER}")
@@ -99,6 +101,12 @@ jobs:
           fi
           if [ -n "$JUDGE_BYPASS_CODE" ]; then
             GRADLE_ARGS+=("-PJUDGE_BYPASS_CODE=${JUDGE_BYPASS_CODE}")
+          fi
+          if [ -n "$SUPABASE_URL" ]; then
+            GRADLE_ARGS+=("-PSUPABASE_URL=${SUPABASE_URL}")
+          fi
+          if [ -n "$SUPABASE_ANON_KEY" ]; then
+            GRADLE_ARGS+=("-PSUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}")
           fi
           ./gradlew assembleRelease --no-daemon "${GRADLE_ARGS[@]}"
 

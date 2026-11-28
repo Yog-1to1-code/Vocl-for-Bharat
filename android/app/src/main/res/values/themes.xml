@@ -6,6 +6,7 @@
         <item name="android:statusBarColor">@color/vocl_bg</item>
         <item name="android:navigationBarColor">@color/vocl_nav_bg</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="colorPrimary">@color/vocl_green</item>
         <item name="colorSecondary">@color/vocl_green</item>
         <item name="colorSurface">@color/vocl_surface</item>

@@ -33,23 +33,42 @@ public final class WorkerApiClient {
     private static final MediaType JSON_MEDIA = MediaType.parse("application/json; charset=utf-8");
 
     public static final OkHttpClient HTTP_CLIENT = new OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .writeTimeout(45, TimeUnit.SECONDS)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
             .pingInterval(20, TimeUnit.SECONDS)
             .build();
 
+    private static final OkHttpClient GRADING_CLIENT = new OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(35, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build();
+
+    public static final class FetchProblemsResult {
+        public final List<Models.Problem> problems;
+        public final boolean fromFallback;
+        public final String errorReason;
+
+        public FetchProblemsResult(List<Models.Problem> problems, boolean fromFallback, String errorReason) {
+            this.problems = problems;
+            this.fromFallback = fromFallback;
+            this.errorReason = errorReason;
+        }
+    }
+
     private WorkerApiClient() {}
 
-    private static String baseUrl() {
-        String raw = BuildConfig.API_BASE_URL;
+    public static String baseUrl() {
+        String raw = BuildConfig.API_BASE_URL != null ? BuildConfig.API_BASE_URL.trim() : "";
         while (raw.endsWith("/")) {
             raw = raw.substring(0, raw.length() - 1);
         }
         return raw;
     }
 
-    public static List<Models.Problem> fetchProblems(Context context) {
+    public static FetchProblemsResult fetchProblemsWithDiagnostics(Context context) {
+        String errorReason = null;
         try {
             Request req = new Request.Builder()
                     .url(baseUrl() + "/api/problems")
@@ -59,14 +78,26 @@ public final class WorkerApiClient {
                 if (resp.isSuccessful() && resp.body() != null) {
                     String body = resp.body().string();
                     if (!body.trim().isEmpty()) {
-                        return parseProblems(body);
+                        List<Models.Problem> parsed = parseProblems(body);
+                        if (!parsed.isEmpty()) {
+                            return new FetchProblemsResult(parsed, false, null);
+                        }
                     }
+                    errorReason = "Empty response from /api/problems";
+                } else {
+                    errorReason = "HTTP " + resp.code() + " from " + baseUrl();
                 }
             }
-        } catch (Exception ignored) {
-            // Fall back to bundled assets/problems.json
+        } catch (Exception e) {
+            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            errorReason = "Offline fallback (" + msg + ")";
         }
 
+        List<Models.Problem> fallback = loadBundledProblems(context);
+        return new FetchProblemsResult(fallback, true, errorReason);
+    }
+
+    public static List<Models.Problem> loadBundledProblems(Context context) {
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(context.getAssets().open("problems.json"), StandardCharsets.UTF_8))) {
             StringBuilder sb = new StringBuilder();
@@ -171,7 +202,7 @@ public final class WorkerApiClient {
                 .post(RequestBody.create(payload.toString(), JSON_MEDIA))
                 .build();
 
-        try (Response resp = HTTP_CLIENT.newCall(req).execute()) {
+        try (Response resp = GRADING_CLIENT.newCall(req).execute()) {
             String body = resp.body() != null ? resp.body().string() : "";
             if (!resp.isSuccessful()) {
                 throw new IOException(extractError(body, "Session grading failed (" + resp.code() + ")"));
@@ -201,7 +232,7 @@ public final class WorkerApiClient {
                 builder.addHeader("x-signature", uploadToken);
             }
 
-            try (Response resp = HTTP_CLIENT.newCall(builder.build()).execute()) {
+            try (Response resp = GRADING_CLIENT.newCall(builder.build()).execute()) {
                 return resp.isSuccessful();
             }
         } catch (Exception ignored) {

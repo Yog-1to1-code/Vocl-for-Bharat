@@ -1,153 +1,285 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/vocl_bg"
-    android:fitsSystemWindows="true"
-    android:orientation="vertical"
-    android:paddingHorizontal="16dp"
-    android:paddingTop="14dp">
+    android:background="@color/vocl_bg">
 
-    <!-- Brand Header -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/viewPager"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toTopOf="@+id/navTopBorder"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Capsule Floating "Resume Live Drill" Bar Above Bottom Navigation -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/cardResumeLiveDrill"
+        android:layout_width="0dp"
+        android:layout_height="58dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_floating_resume_bar"
+        android:clickable="true"
+        android:elevation="12dp"
+        android:focusable="true"
+        android:paddingStart="14dp"
+        android:paddingEnd="9dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@+id/navTopBorder"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
 
         <FrameLayout
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:background="@drawable/bg_btn_square"
-            android:padding="9dp">
+            android:id="@+id/flFloatingLiveDot"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <View
+                android:id="@+id/dotFloatingGlow"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_dot_green_glow" />
 
             <ImageView
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/app_name"
-                android:src="@drawable/ic_vocl_mark" />
+                android:id="@+id/dotFloatingLive"
+                android:layout_width="9.5dp"
+                android:layout_height="9.5dp"
+                android:layout_gravity="center"
+                android:contentDescription="Live"
+                android:src="@drawable/ic_dot_green" />
         </FrameLayout>
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <FrameLayout
+            android:id="@+id/flFloatingTitleContainer"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_marginStart="9dp"
+            app:layout_constrainedWidth="true"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/tvFloatingBullet"
+            app:layout_constraintHorizontal_bias="0.0"
+            app:layout_constraintHorizontal_chainStyle="packed"
+            app:layout_constraintStart_toEndOf="@+id/flFloatingLiveDot"
+            app:layout_constraintTop_toTopOf="parent">
 
             <TextView
+                android:id="@+id/tvFloatingProblemTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:letterSpacing="-0.02"
-                android:text="Vocl"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="Active Drill"
                 android:textColor="@color/vocl_text_primary"
-                android:textSize="22sp"
+                android:textSize="15.5sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Pocket Mode · Indian English &amp; Hinglish"
-                android:textColor="@color/vocl_text_muted"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_pill_green"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="5dp">
-
-            <ImageView
-                android:layout_width="12dp"
-                android:layout_height="12dp"
-                android:contentDescription="Pocket Ready"
-                android:src="@drawable/ic_lock_green" />
-
-            <TextView
-                android:id="@+id/tvDrillCountBadge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:fontFamily="monospace"
-                android:text="32 DRILLS"
-                android:textColor="@color/vocl_green"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- Search Input -->
-    <EditText
-        android:id="@+id/etSearchDrills"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginTop="14dp"
-        android:background="@drawable/bg_input_field"
-        android:hint="Search DSA, UPI Ledger, K8s OOM, ACID..."
-        android:imeOptions="actionSearch"
-        android:inputType="text"
-        android:maxLines="1"
-        android:paddingHorizontal="16dp"
-        android:textColor="@color/vocl_text_primary"
-        android:textColorHint="@color/vocl_text_dim"
-        android:textSize="14.5sp" />
-
-    <!-- Category Filter Strip -->
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:id="@+id/layoutCategoryChips"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
-
-    <!-- Difficulty Filter Strip -->
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:id="@+id/layoutDifficultyChips"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
-
-    <!-- Drills List Card -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginBottom="14dp"
-        android:layout_weight="1"
-        android:background="@drawable/bg_card">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvDrills"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingVertical="4dp" />
+        </FrameLayout>
 
         <TextView
-            android:id="@+id/tvEmptyDrills"
+            android:id="@+id/tvFloatingBullet"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="Loading interview drills..."
-            android:textColor="@color/vocl_text_muted"
-            android:textSize="14sp" />
-    </FrameLayout>
+            android:layout_marginStart="8dp"
+            android:text="•"
+            android:textColor="#686A72"
+            android:textSize="14.5sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/tvFloatingTimer"
+            app:layout_constraintStart_toEndOf="@+id/flFloatingTitleContainer"
+            app:layout_constraintTop_toTopOf="parent" />
 
-</LinearLayout>
+        <TextView
+            android:id="@+id/tvFloatingTimer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="10dp"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.03"
+            android:text="00:00"
+            android:textColor="#8E9098"
+            android:textSize="14.5sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/btnFloatingResumePill"
+            app:layout_constraintStart_toEndOf="@+id/tvFloatingBullet"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <LinearLayout
+            android:id="@+id/btnFloatingResumePill"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_pill_white"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Resume"
+                android:textColor="#090A0C"
+                android:textSize="14.5sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:layout_marginStart="6dp"
+                android:contentDescription="Resume drill"
+                android:src="@drawable/ic_arrow_right_black" />
+        </LinearLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <View
+        android:id="@+id/navTopBorder"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="@color/vocl_border_subtle"
+        app:layout_constraintBottom_toTopOf="@+id/bottomNavContainer"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- Custom 3-Tab Bottom Bar matching Production Vocl -->
+    <LinearLayout
+        android:id="@+id/bottomNavContainer"
+        android:layout_width="0dp"
+        android:layout_height="68dp"
+        android:background="@color/vocl_nav_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <!-- Tab 1: Drills -->
+        <LinearLayout
+            android:id="@+id/tabDrills"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/ivTabDrills"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="Drills"
+                android:src="@drawable/ic_nav_drills"
+                app:tint="@color/vocl_text_primary" />
+
+            <ImageView
+                android:id="@+id/dotTabDrills"
+                android:layout_width="4.5dp"
+                android:layout_height="4.5dp"
+                android:layout_marginTop="4dp"
+                android:contentDescription="Active"
+                android:src="@drawable/ic_dot_green"
+                android:visibility="visible" />
+
+            <TextView
+                android:id="@+id/tvTabDrills"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="Drills"
+                android:textColor="@color/vocl_text_primary"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Tab 2: Grades -->
+        <LinearLayout
+            android:id="@+id/tabGrades"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/ivTabGrades"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="Grades"
+                android:src="@drawable/ic_nav_grades"
+                app:tint="@color/vocl_text_muted" />
+
+            <ImageView
+                android:id="@+id/dotTabGrades"
+                android:layout_width="4.5dp"
+                android:layout_height="4.5dp"
+                android:layout_marginTop="4dp"
+                android:contentDescription="Active"
+                android:src="@drawable/ic_dot_green"
+                android:visibility="invisible" />
+
+            <TextView
+                android:id="@+id/tvTabGrades"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="Grades"
+                android:textColor="@color/vocl_text_muted"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
+        <!-- Tab 3: Profile -->
+        <LinearLayout
+            android:id="@+id/tabProfile"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/ivTabProfile"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="Profile"
+                android:src="@drawable/ic_nav_profile"
+                app:tint="@color/vocl_text_muted" />
+
+            <ImageView
+                android:id="@+id/dotTabProfile"
+                android:layout_width="4.5dp"
+                android:layout_height="4.5dp"
+                android:layout_marginTop="4dp"
+                android:contentDescription="Active"
+                android:src="@drawable/ic_dot_green"
+                android:visibility="invisible" />
+
+            <TextView
+                android:id="@+id/tvTabProfile"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="Profile"
+                android:textColor="@color/vocl_text_muted"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

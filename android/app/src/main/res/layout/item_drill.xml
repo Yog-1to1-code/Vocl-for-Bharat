@@ -13,7 +13,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="18dp"
-        android:paddingVertical="15dp">
+        android:paddingVertical="16dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -26,14 +26,15 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="-0.01"
+                android:text="LRU Cache Implementation"
                 android:textColor="@color/vocl_text_primary"
-                android:textSize="15.5sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="7dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -43,9 +44,10 @@
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_tag_chip"
                     android:paddingHorizontal="8dp"
-                    android:paddingVertical="2dp"
+                    android:paddingVertical="3dp"
+                    android:text="System Design"
                     android:textColor="@color/vocl_text_muted"
-                    android:textSize="11sp" />
+                    android:textSize="11.5sp" />
 
                 <TextView
                     android:id="@+id/tvDrillDuration"
@@ -53,8 +55,24 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
                     android:fontFamily="monospace"
+                    android:text="15m"
                     android:textColor="@color/vocl_text_dim"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvDrillScoreBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_pill_green"
+                    android:fontFamily="monospace"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
+                    android:text="Best 8.5/10"
+                    android:textColor="@color/vocl_green"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
 

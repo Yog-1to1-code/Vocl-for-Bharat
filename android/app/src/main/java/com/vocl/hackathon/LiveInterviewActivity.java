@@ -23,6 +23,7 @@ public class LiveInterviewActivity extends AppCompatActivity
     private TextView tvProblemTitle;
     private TextView tvBriefToggleBadge;
     private TextView tvTimer;
+    private TextView tvSubStatus;
     private TextView tvStateCaption;
     private TextView tvLiveCaption;
     private TextView tvLiveError;
@@ -30,6 +31,7 @@ public class LiveInterviewActivity extends AppCompatActivity
     private TextView tvInlinePrompt;
     private TextView tvInlineConstraints;
     private VoiceOrbView voiceOrbView;
+    private ImageButton btnPauseResume;
     private ImageButton btnMuteMic;
     private ImageButton btnAskHint;
     private Button btnEndAndGrade;
@@ -45,6 +47,7 @@ public class LiveInterviewActivity extends AppCompatActivity
         tvProblemTitle = findViewById(R.id.tvLiveProblemTitle);
         tvBriefToggleBadge = findViewById(R.id.tvBriefToggleBadge);
         tvTimer = findViewById(R.id.tvLiveTimer);
+        tvSubStatus = findViewById(R.id.tvLiveSubStatus);
         tvStateCaption = findViewById(R.id.tvLiveStateCaption);
         tvLiveCaption = findViewById(R.id.tvLivePromptQuote);
         tvLiveError = findViewById(R.id.tvLiveError);
@@ -52,15 +55,21 @@ public class LiveInterviewActivity extends AppCompatActivity
         tvInlinePrompt = findViewById(R.id.tvInlineBriefPrompt);
         tvInlineConstraints = findViewById(R.id.tvInlineBriefConstraints);
         voiceOrbView = findViewById(R.id.voiceOrbView);
+        btnPauseResume = findViewById(R.id.btnPauseResume);
         btnMuteMic = findViewById(R.id.btnMuteMic);
         btnAskHint = findViewById(R.id.btnAskHint);
         btnEndAndGrade = findViewById(R.id.btnEndAndGrade);
+
+        findViewById(R.id.btnMinimizeDrill).setOnClickListener(v -> finish());
 
         findViewById(R.id.btnToggleBrief).setOnClickListener(v -> {
             briefExpanded = !briefExpanded;
             cardInlineBrief.setVisibility(briefExpanded ? View.VISIBLE : View.GONE);
             tvBriefToggleBadge.setText(briefExpanded ? "BRIEF ▴" : "BRIEF ▾");
         });
+
+        btnPauseResume.setOnClickListener(v ->
+                PocketModeForegroundService.sendAction(this, PocketModeForegroundService.ACTION_TOGGLE_PAUSE));
 
         btnMuteMic.setOnClickListener(v ->
                 PocketModeForegroundService.sendAction(this, PocketModeForegroundService.ACTION_TOGGLE_MUTE));
@@ -98,6 +107,7 @@ public class LiveInterviewActivity extends AppCompatActivity
 
         int accentColor;
         String caption;
+        String subStatus = "IN CONVERSATION";
         switch (snap.state) {
             case LISTENING:
                 accentColor = ContextCompat.getColor(this, R.color.vocl_blue);
@@ -111,17 +121,25 @@ public class LiveInterviewActivity extends AppCompatActivity
                 accentColor = ContextCompat.getColor(this, R.color.vocl_amber);
                 caption = "ANALYZING APPROACH";
                 break;
+            case PAUSED:
+                accentColor = ContextCompat.getColor(this, R.color.vocl_amber);
+                caption = "PAUSED";
+                subStatus = "SESSION PAUSED";
+                break;
             case ENDING:
                 accentColor = ContextCompat.getColor(this, R.color.vocl_amber);
-                caption = "GRADING AUTOPSY...";
+                caption = "GRADING YOUR DRILL...";
+                subStatus = "BUILDING AUTOPSY";
                 break;
             case ERROR:
                 accentColor = ContextCompat.getColor(this, R.color.vocl_red);
                 caption = "CONNECTION ISSUE";
+                subStatus = "RECONNECTING";
                 break;
             default:
                 accentColor = ContextCompat.getColor(this, R.color.vocl_blue_soft);
                 caption = "CONNECTING";
+                subStatus = "INITIALIZING AUDIO";
                 break;
         }
 
@@ -129,16 +147,20 @@ public class LiveInterviewActivity extends AppCompatActivity
         voiceOrbView.setAmplitude(snap.amplitude);
         tvStateCaption.setTextColor(accentColor);
         tvStateCaption.setText(caption);
+        tvSubStatus.setText(subStatus);
 
         if (snap.liveCaption != null && !snap.liveCaption.isEmpty()) {
             tvLiveCaption.setText(formatCaption(snap.liveCaption));
         }
 
+        boolean paused = snap.state == Models.LiveSessionState.PAUSED;
+        btnPauseResume.setImageResource(paused ? R.drawable.ic_play : R.drawable.ic_pause);
         btnMuteMic.setImageResource(snap.muted ? R.drawable.ic_mic_off : R.drawable.ic_mic_white);
 
         boolean ending = snap.state == Models.LiveSessionState.ENDING;
-        btnMuteMic.setEnabled(!ending);
-        btnAskHint.setEnabled(!ending && snap.state != Models.LiveSessionState.CONNECTING);
+        btnPauseResume.setEnabled(!ending && snap.state != Models.LiveSessionState.CONNECTING);
+        btnMuteMic.setEnabled(!ending && !paused);
+        btnAskHint.setEnabled(!ending && !paused && snap.state != Models.LiveSessionState.CONNECTING);
         btnEndAndGrade.setEnabled(!ending);
         btnEndAndGrade.setText(ending ? "Grading..." : "End & grade");
 

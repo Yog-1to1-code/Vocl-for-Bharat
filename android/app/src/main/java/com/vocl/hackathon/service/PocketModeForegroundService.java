@@ -21,6 +21,7 @@ import com.vocl.hackathon.LiveInterviewActivity;
 import com.vocl.hackathon.R;
 import com.vocl.hackathon.audio.OpusFileRecorder;
 import com.vocl.hackathon.audio.VoiceAudioEngine;
+import com.vocl.hackathon.data.LocalHistoryStore;
 import com.vocl.hackathon.model.Models;
 import com.vocl.hackathon.network.GeminiLiveSocket;
 import com.vocl.hackathon.network.WorkerApiClient;
@@ -46,6 +47,7 @@ public class PocketModeForegroundService extends Service {
 
     public static final String ACTION_START = "com.vocl.hackathon.ACTION_START";
     public static final String ACTION_TOGGLE_MUTE = "com.vocl.hackathon.ACTION_TOGGLE_MUTE";
+    public static final String ACTION_TOGGLE_PAUSE = "com.vocl.hackathon.ACTION_TOGGLE_PAUSE";
     public static final String ACTION_ASK_HINT = "com.vocl.hackathon.ACTION_ASK_HINT";
     public static final String ACTION_END_AND_GRADE = "com.vocl.hackathon.ACTION_END_AND_GRADE";
     public static final String EXTRA_PROBLEM_JSON = "extra_problem_json";
@@ -163,6 +165,9 @@ public class PocketModeForegroundService extends Service {
             }
             case ACTION_TOGGLE_MUTE:
                 toggleMute();
+                break;
+            case ACTION_TOGGLE_PAUSE:
+                togglePause();
                 break;
             case ACTION_ASK_HINT:
                 if (liveSocket != null) {
@@ -355,6 +360,7 @@ public class PocketModeForegroundService extends Service {
         if (timerTask != null) timerTask.cancel(false);
         timerTask = timerExecutor.scheduleAtFixedRate(() -> {
             Models.PocketSessionSnapshot snap = Store.get();
+            if (snap.state == Models.LiveSessionState.PAUSED) return;
             Store.publish(new Models.PocketSessionSnapshot(
                     snap.activeProblem,
                     snap.state,
@@ -366,6 +372,32 @@ public class PocketModeForegroundService extends Service {
                     snap.liveCaption
             ));
         }, 1, 1, TimeUnit.SECONDS);
+    }
+
+    private void togglePause() {
+        Models.PocketSessionSnapshot snap = Store.get();
+        if (snap.state == Models.LiveSessionState.ENDING || snap.state == Models.LiveSessionState.CONNECTING) {
+            return;
+        }
+        boolean nextPaused = snap.state != Models.LiveSessionState.PAUSED;
+        if (audioEngine != null) {
+            if (nextPaused) {
+                audioEngine.setMuted(true);
+                audioEngine.flushPlayback();
+            } else {
+                audioEngine.setMuted(snap.muted);
+            }
+        }
+        Store.publish(new Models.PocketSessionSnapshot(
+                snap.activeProblem,
+                nextPaused ? Models.LiveSessionState.PAUSED : Models.LiveSessionState.LISTENING,
+                snap.elapsedSec,
+                0f,
+                snap.muted,
+                snap.error,
+                snap.scorecard,
+                snap.liveCaption
+        ));
     }
 
     private void toggleMute() {
@@ -450,6 +482,7 @@ public class PocketModeForegroundService extends Service {
                 );
 
                 Models.PocketSessionSnapshot latest = Store.get();
+                LocalHistoryStore.save(getApplicationContext(), latest.activeProblem, scorecard, durationSec);
                 Store.publish(new Models.PocketSessionSnapshot(
                         latest.activeProblem,
                         Models.LiveSessionState.COMPLETED,

@@ -16,6 +16,7 @@ public final class Models {
         LISTENING,
         SPEAKING,
         ANALYZING,
+        PAUSED,
         ENDING,
         COMPLETED,
         ERROR

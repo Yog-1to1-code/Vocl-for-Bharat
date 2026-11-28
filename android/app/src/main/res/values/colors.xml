@@ -14,6 +14,8 @@
     <color name="vocl_text_dim">#636368</color>
 
     <color name="vocl_green">#28D763</color>
+    <color name="vocl_green_bright">#28D763</color>
+    <color name="vocl_green_dim">#4D28D763</color>
     <color name="vocl_green_bg">#1428D763</color>
     <color name="vocl_green_border">#4D28D763</color>
 
@@ -28,4 +30,5 @@
 
     <color name="vocl_blue">#0A84FF</color>
     <color name="vocl_blue_soft">#9AB8FF</color>
+    <color name="vocl_indigo">#818CF8</color>
 </resources>
