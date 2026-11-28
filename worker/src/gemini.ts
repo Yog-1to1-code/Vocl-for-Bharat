@@ -89,6 +89,8 @@ interface GenerateContentResponse {
 interface StructuredJsonOptions {
   maxOutputTokens: number;
   timeoutMs: number;
+  temperature?: number;
+  thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH';
   retries?: number;
 }
 
@@ -140,7 +142,7 @@ async function generateStructuredJson<T>(
     : prompt;
 
   const generationConfig: Record<string, unknown> = {
-    temperature: 0.2,
+    temperature: options.temperature ?? 0.2,
     maxOutputTokens: options.maxOutputTokens,
   };
 
@@ -149,7 +151,7 @@ async function generateStructuredJson<T>(
     generationConfig.responseSchema = responseSchema;
     if (isGemini3) {
       generationConfig.thinkingConfig = {
-        thinkingLevel: 'LOW',
+        thinkingLevel: options.thinkingLevel ?? 'LOW',
       };
     }
   }
@@ -239,7 +241,13 @@ export async function evaluateApproach(
       getToolModel(env),
       prompt,
       schema,
-      { maxOutputTokens: 256, timeoutMs: 8000, retries: 0 }
+      {
+        maxOutputTokens: 120,
+        temperature: 0.1,
+        thinkingLevel: 'MINIMAL',
+        timeoutMs: 8000,
+        retries: 0,
+      }
     );
     return {
       isOptimal: Boolean(result.isOptimal),
@@ -323,7 +331,13 @@ export async function generateAutopsyScorecard(
       getEvalModel(env),
       prompt,
       schema,
-      { maxOutputTokens: 1024, timeoutMs: 25000, retries: 1 }
+      {
+        maxOutputTokens: 1024,
+        temperature: 0.2,
+        thinkingLevel: 'LOW',
+        timeoutMs: 25000,
+        retries: 1,
+      }
     );
     const clampedScore = Math.max(
       0,

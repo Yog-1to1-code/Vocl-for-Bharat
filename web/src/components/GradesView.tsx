@@ -94,7 +94,7 @@ export function GradesView({
               <span className="section-label">TOTAL DRILLS</span>
               <span className="kpi-value">{sessions.length}</span>
             </div>
-            <div className="kpi-card kpi-card-green">
+            <div className="kpi-card">
               <span className="section-label">AVERAGE SCORE</span>
               <span className={`kpi-value ${scoreColorClass(avgScore)}`}>
                 {avgScore}/10
@@ -115,7 +115,7 @@ export function GradesView({
                 </span>
               </div>
               <div className="trend-bars">
-                {trendSessions.map((item) => {
+                {trendSessions.map((item, idx) => {
                   const pct = Math.max(
                     12,
                     Math.round((item.scorecard.overallScore / 10) * 100)
@@ -126,7 +126,7 @@ export function GradesView({
                       type="button"
                       className="trend-col"
                       onClick={() => onOpenSession(item)}
-                      title={`${item.problem.title} — ${item.scorecard.overallScore}/10`}
+                      title={`${item.problem.title} — ${item.scorecard.overallScore}/10 (${formatDate(item.completedAt)})`}
                     >
                       <span className="trend-score mono">
                         {item.scorecard.overallScore}
@@ -139,9 +139,7 @@ export function GradesView({
                           style={{ height: `${pct}%` }}
                         />
                       </div>
-                      <span className="trend-label">
-                        {item.problem.title.split(' ')[0]}
-                      </span>
+                      <span className="trend-label mono">#{idx + 1}</span>
                     </button>
                   );
                 })}
@@ -152,7 +150,7 @@ export function GradesView({
           <section className="grades-table-card">
             <div className="grades-table-header">
               <span>DRILL</span>
-              <span>COMPLEXITY</span>
+              <span>APPROACH</span>
               <span>DURATION</span>
               <span>SCORE</span>
               <span />
@@ -175,10 +173,12 @@ export function GradesView({
                   </div>
                 </div>
 
-                <div className="grades-col-complexity mono">
-                  <span>{record.scorecard.userComplexity}</span>
-                  <span className="opt-text">
-                    Target: {record.scorecard.optimalComplexity}
+                <div
+                  className="grades-col-complexity mono"
+                  title={`${record.scorecard.userComplexity} · Target: ${record.scorecard.optimalComplexity}`}
+                >
+                  <span className="complexity-single-line">
+                    {record.scorecard.userComplexity}
                   </span>
                 </div>
 

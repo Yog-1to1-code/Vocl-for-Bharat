@@ -87,29 +87,14 @@ export function buildEvaluateApproachPrompt(
   problem: Problem,
   args: EvaluateApproachArgs
 ): string {
+  const approach = args.candidateSummary.replace(/\s+/g, ' ').trim();
+  const claimed = [args.claimedTimeComplexity, args.claimedSpaceComplexity]
+    .filter(Boolean)
+    .join(', ');
   return [
-    'You are the silent technical evaluator ("Deep Brain") assisting a live Socratic voice interviewer.',
-    'Evaluate the candidate’s current approach strictly against the problem constraints, optimal complexity/architecture, and expected edge cases.',
-    '',
-    `Problem: ${problem.title} (${problem.category}, ${problem.difficulty})`,
-    `Prompt: ${problem.prompt}`,
-    `Constraints: ${JSON.stringify(problem.constraints)}`,
-    `Optimal Complexity / Architecture: ${problem.optimalComplexity}`,
-    `Expected Edge Cases: ${JSON.stringify(problem.expectedEdgeCases)}`,
-    `Progressive Hints: ${JSON.stringify(problem.socraticHints)}`,
-    '',
-    'Candidate Input:',
-    `Summary: ${args.candidateSummary}`,
-    `Claimed Time Complexity: ${args.claimedTimeComplexity ?? 'Not stated'}`,
-    `Claimed Space Complexity: ${args.claimedSpaceComplexity ?? 'Not stated'}`,
-    `Mentioned Edge Cases: ${JSON.stringify(args.mentionedEdgeCases ?? [])}`,
-    `Hint Requested: ${Boolean(args.hintRequested)}`,
-    '',
-    'Return ONLY valid JSON with these exact keys:',
-    '- isOptimal (boolean): true only if the core algorithm/architecture meets the optimal complexity/constraints.',
-    '- detectedComplexity (string): concise complexity or architecture label detected from the candidate’s explanation (e.g. "O(N^2) time, O(1) space").',
-    '- flaw (string): concise description of the main bottleneck, bug, or missing edge case (or "None — core approach is optimal" if solid).',
-    '- socraticNudge (string): ONE short spoken-friendly Socratic follow-up question (max 22 words) for the live interviewer to ask next.',
+    `Problem: ${problem.title} | Optimal: ${problem.optimalComplexity}`,
+    `Approach: ${approach}${claimed ? ` | Claimed: ${claimed}` : ''}${args.hintRequested ? ' | Hint requested' : ''}`,
+    'Return ONLY JSON: {isOptimal:boolean, detectedComplexity:string, flaw:string, socraticNudge:string (<=18 words, plain spoken text)}',
   ].join('\n');
 }
 

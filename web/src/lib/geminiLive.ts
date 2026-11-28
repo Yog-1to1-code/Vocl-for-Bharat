@@ -739,34 +739,63 @@ export class GeminiLiveClient {
     }
   }
 
+  /**
+   * Tears down live media immediately, kicks off the Supabase signed-URL audio PUT
+   * in the background, and returns transcript + telemetry right away so grading
+   * can run concurrently without waiting on the upload.
+   */
+  stopAndStartUpload(): {
+    transcript: TranscriptTurn[];
+    telemetry: ClientTelemetry;
+    uploadPromise: Promise<boolean>;
+  } {
+    this.teardownImmediately();
+
+    const transcriptSnapshot = [...this.transcript];
+    const telemetrySnapshot = { ...this.telemetry };
+    const uploadUrl = this.session.uploadUrl;
+    const uploadToken = this.session.uploadToken;
+    const audioCtx = this.audioCtx;
+    this.audioCtx = null;
+    this.playbackGain = null;
+    this.micMixGain = null;
+    this.mixDest = null;
+
+    const uploadPromise = (async () => {
+      try {
+        const audioBlob = await this.recorder.stop();
+        if (audioCtx) {
+          audioCtx.onstatechange = null;
+          await audioCtx.close().catch(() => {});
+        }
+        return await this.recorder.uploadDirectly(
+          audioBlob,
+          uploadUrl,
+          uploadToken
+        );
+      } catch {
+        return false;
+      }
+    })();
+
+    return {
+      transcript: transcriptSnapshot,
+      telemetry: telemetrySnapshot,
+      uploadPromise,
+    };
+  }
+
   async stopAndUpload(): Promise<{
     transcript: TranscriptTurn[];
     audioUploaded: boolean;
     telemetry: ClientTelemetry;
   }> {
-    this.teardownImmediately();
-
-    const audioBlob = await this.recorder.stop();
-
-    if (this.audioCtx) {
-      this.audioCtx.onstatechange = null;
-      await this.audioCtx.close().catch(() => {});
-      this.audioCtx = null;
-    }
-    this.playbackGain = null;
-    this.micMixGain = null;
-    this.mixDest = null;
-
-    const audioUploaded = await this.recorder.uploadDirectly(
-      audioBlob,
-      this.session.uploadUrl,
-      this.session.uploadToken
-    );
-
+    const { transcript, telemetry, uploadPromise } = this.stopAndStartUpload();
+    const audioUploaded = await uploadPromise;
     return {
-      transcript: [...this.transcript],
+      transcript,
       audioUploaded,
-      telemetry: { ...this.telemetry },
+      telemetry,
     };
   }
 }

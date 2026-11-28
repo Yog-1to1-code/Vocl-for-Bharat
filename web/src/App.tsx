@@ -191,19 +191,18 @@ export function App() {
       setEnding(true);
       setError(null);
 
-      // 1. Synchronously cut off audio, close Gemini Live WebSocket, stop mic, and show Grading screen
+      // 1. Synchronously cut off audio, close Gemini Live WebSocket, start background audio upload, and show Grading screen
       const client = liveClientRef.current;
       liveClientRef.current = null;
-      client?.teardownImmediately();
 
       setScreen('grading');
 
       try {
-        const result = client
-          ? await client.stopAndUpload()
+        const stopped = client
+          ? client.stopAndStartUpload()
           : {
-              transcript: [],
-              audioUploaded: false,
+              transcript: [] as TranscriptTurn[],
+              uploadPromise: Promise.resolve(false),
               telemetry: {
                 connectLatencyMs: 0,
                 bargeInCount: 0,
@@ -219,13 +218,24 @@ export function App() {
           throw new Error('Missing session metadata');
         }
 
+        let audioUploadDone = false;
+        let audioUploadResult = false;
+        void stopped.uploadPromise.then((ok) => {
+          audioUploadDone = true;
+          audioUploadResult = ok;
+          if (ok) {
+            setFinalAudioUploaded(true);
+          }
+        });
+
+        // Fire POST /api/session/end concurrently — never block grading on the audio PUT upload
         const graded = await endSession({
           sessionId: sessionMeta.sessionId,
           problemId: selectedProblem.id,
           durationSec,
-          transcript: result.transcript,
-          audioUploaded: result.audioUploaded,
-          clientTelemetry: result.telemetry,
+          transcript: stopped.transcript,
+          audioUploaded: audioUploadDone ? audioUploadResult : true,
+          clientTelemetry: stopped.telemetry,
         });
 
         const previousBest = bestScoresByProblem[selectedProblem.id];
@@ -238,14 +248,14 @@ export function App() {
           scorecard: graded,
           durationSec,
           completedAt: new Date().toISOString(),
-          transcript: result.transcript,
-          audioUploaded: result.audioUploaded,
+          transcript: stopped.transcript,
+          audioUploaded: audioUploadDone ? audioUploadResult : true,
         });
         setSavedSessions(updatedHistory);
 
         setFinalDurationSec(durationSec);
-        setFinalTranscript(result.transcript);
-        setFinalAudioUploaded(result.audioUploaded);
+        setFinalTranscript(stopped.transcript);
+        setFinalAudioUploaded(audioUploadDone ? audioUploadResult : false);
         setIsNewPersonalBest(beatPrevious);
         setScorecard(graded);
         setScreen('autopsy');

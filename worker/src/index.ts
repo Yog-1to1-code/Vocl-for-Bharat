@@ -29,9 +29,19 @@ import type {
 
 const BASE_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Judge-Code',
+  'Access-Control-Allow-Headers': 'Content-Type, Content-Encoding, X-Judge-Code',
   'Access-Control-Max-Age': '86400',
 };
+
+async function parseJsonBody<T>(request: Request): Promise<T> {
+  const encoding = (request.headers.get('Content-Encoding') || '').toLowerCase();
+  if (encoding.includes('gzip') && request.body) {
+    const decompressed = request.body.pipeThrough(new DecompressionStream('gzip'));
+    const text = await new Response(decompressed).text();
+    return JSON.parse(text) as T;
+  }
+  return (await request.json()) as T;
+}
 
 function isAllowedOrigin(origin: string, env: Env): boolean {
   if (
@@ -261,7 +271,7 @@ async function handleToolCall(
 ): Promise<Response> {
   let body: ToolRequest;
   try {
-    body = (await request.json()) as ToolRequest;
+    body = await parseJsonBody<ToolRequest>(request);
   } catch {
     return jsonResponse({ error: 'Invalid JSON request body' }, 400, corsHeaders);
   }
@@ -320,7 +330,7 @@ async function handleEndSession(
 ): Promise<Response> {
   let body: EndSessionRequest;
   try {
-    body = (await request.json()) as EndSessionRequest;
+    body = await parseJsonBody<EndSessionRequest>(request);
   } catch {
     return jsonResponse({ error: 'Invalid JSON request body' }, 400, corsHeaders);
   }
@@ -335,7 +345,15 @@ async function handleEndSession(
   }
 
   const durationSec = Math.max(0, Math.round(Number(body.durationSec) || 0));
-  const transcript = Array.isArray(body.transcript) ? body.transcript : [];
+  const transcript = Array.isArray(body.transcript)
+    ? body.transcript
+        .map((turn) => ({
+          role: turn.role === 'user' ? ('user' as const) : ('model' as const),
+          text: String(turn.text || '').replace(/\s+/g, ' ').trim(),
+          timestampMs: Number(turn.timestampMs) || Date.now(),
+        }))
+        .filter((turn) => turn.text.length > 0)
+    : [];
   const { scorecard, gradingError } = await generateAutopsyScorecard(
     env,
     problem,
@@ -398,7 +416,7 @@ export default {
 
       if (request.method === 'GET' && pathname === '/api/problems') {
         return jsonResponse(PROBLEMS, 200, corsHeaders, {
-          'Cache-Control': 'public, max-age=300',
+          'Cache-Control': 'public, max-age=3600, s-maxage=86400',
         });
       }
 

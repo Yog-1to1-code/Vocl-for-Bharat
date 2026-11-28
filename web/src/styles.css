@@ -1399,15 +1399,6 @@ input {
   gap: 8px;
 }
 
-.kpi-card-green {
-  background: var(--vocl-green-bg);
-  border-color: var(--vocl-green-border);
-}
-
-.kpi-card-green .section-label {
-  color: var(--vocl-green);
-}
-
 .kpi-value {
   font-size: 1.65rem;
   font-weight: 700;
@@ -1422,9 +1413,10 @@ input {
 .trend-bars {
   display: flex;
   align-items: flex-end;
-  gap: 10px;
-  height: 112px;
-  padding-top: 8px;
+  gap: 12px;
+  height: 140px;
+  padding: 10px 4px 10px;
+  border-bottom: 1px solid var(--vocl-border-subtle);
 }
 
 .trend-col {
@@ -1436,20 +1428,22 @@ input {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   cursor: pointer;
 }
 
 .trend-score {
-  font-size: 0.7rem;
-  color: var(--vocl-text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--vocl-text-secondary);
 }
 
 .trend-bar-track {
   width: 100%;
-  max-width: 34px;
+  max-width: 28px;
   flex: 1;
-  border-radius: 6px;
+  border-radius: 6px 6px 3px 3px;
   background: rgba(255, 255, 255, 0.04);
   display: flex;
   align-items: flex-end;
@@ -1458,8 +1452,8 @@ input {
 
 .trend-bar-fill {
   width: 100%;
-  border-radius: 6px;
-  transition: opacity 0.15s ease;
+  border-radius: 6px 6px 3px 3px;
+  transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
 .trend-col:hover .trend-bar-fill {
@@ -1479,12 +1473,10 @@ input {
 }
 
 .trend-label {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
   color: var(--vocl-text-dim);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
 }
 
 .grades-empty {
@@ -1524,7 +1516,7 @@ input {
 
 .grades-table-header {
   display: grid;
-  grid-template-columns: minmax(220px, 2fr) minmax(200px, 1.8fr) 110px 96px 28px;
+  grid-template-columns: minmax(220px, 2fr) minmax(180px, 1.6fr) 110px 96px 28px;
   gap: 14px;
   padding: 13px 20px;
   border-bottom: 1px solid var(--vocl-border-subtle);
@@ -1537,13 +1529,14 @@ input {
 
 .grades-table-row {
   width: 100%;
+  min-height: 68px;
   text-align: left;
   background: transparent;
   border: none;
   border-bottom: 1px solid var(--vocl-border-subtle);
-  padding: 16px 20px;
+  padding: 15px 20px;
   display: grid;
-  grid-template-columns: minmax(220px, 2fr) minmax(200px, 1.8fr) 110px 96px 28px;
+  grid-template-columns: minmax(220px, 2fr) minmax(180px, 1.6fr) 110px 96px 28px;
   gap: 14px;
   align-items: center;
   cursor: pointer;
@@ -1569,6 +1562,9 @@ input {
   font-size: 0.96rem;
   font-weight: 600;
   color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .drill-meta-strip {
@@ -1579,15 +1575,16 @@ input {
 }
 
 .grades-col-complexity {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 0.76rem;
+  min-width: 0;
+  font-size: 0.78rem;
   color: var(--vocl-text-secondary);
 }
 
-.opt-text {
-  color: var(--vocl-green);
+.complexity-single-line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .grades-col-duration {
@@ -1597,11 +1594,13 @@ input {
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   color: var(--vocl-text-muted);
+  white-space: nowrap;
 }
 
 .grade-score-pill {
   font-size: 0.82rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   background: #08080a;
