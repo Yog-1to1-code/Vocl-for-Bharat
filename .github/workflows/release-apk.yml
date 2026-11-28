@@ -96,27 +96,24 @@ jobs:
       - name: Build Android Release APK
         working-directory: android
         env:
-          API_BASE_URL: ${{ steps.meta.outputs.api_base_url }}
-          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
-          JUDGE_BYPASS_CODE: ${{ secrets.JUDGE_BYPASS_CODE }}
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          API_BASE_URL: ${{ inputs.api_base_url || secrets.API_BASE_URL || vars.API_BASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          JUDGE_BYPASS_CODE: ${{ secrets.JUDGE_BYPASS_CODE }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
         run: |
+          if [ -z "$API_BASE_URL" ] || [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Missing required GitHub Secrets for Android Release build. Ensure API_BASE_URL, SUPABASE_URL, and SUPABASE_ANON_KEY are all set in Repository Settings -> Secrets and variables -> Actions."
+            [ -z "$API_BASE_URL" ] && echo "  - API_BASE_URL is empty"
+            [ -z "$SUPABASE_URL" ] && echo "  - SUPABASE_URL is empty"
+            [ -z "$SUPABASE_ANON_KEY" ] && echo "  - SUPABASE_ANON_KEY is empty"
+            exit 1
+          fi
+
           chmod +x ./gradlew
-          GRADLE_ARGS=("-PVERSION_NAME=${VERSION_NAME}" "-PVERSION_CODE=${GITHUB_RUN_NUMBER}")
-          if [ -n "$API_BASE_URL" ]; then
-            GRADLE_ARGS+=("-PAPI_BASE_URL=${API_BASE_URL}")
-          fi
-          if [ -n "$JUDGE_BYPASS_CODE" ]; then
-            GRADLE_ARGS+=("-PJUDGE_BYPASS_CODE=${JUDGE_BYPASS_CODE}")
-          fi
-          if [ -n "$SUPABASE_URL" ]; then
-            GRADLE_ARGS+=("-PSUPABASE_URL=${SUPABASE_URL}")
-          fi
-          if [ -n "$SUPABASE_ANON_KEY" ]; then
-            GRADLE_ARGS+=("-PSUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}")
-          fi
-          ./gradlew assembleRelease --no-daemon "${GRADLE_ARGS[@]}"
+          ./gradlew assembleRelease --no-daemon \
+            -PVERSION_NAME="${VERSION_NAME}" \
+            -PVERSION_CODE="${GITHUB_RUN_NUMBER}"
 
       - name: Package APK & checksums
         shell: bash

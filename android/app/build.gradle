@@ -14,20 +14,20 @@ if (keystorePropsFile.exists()) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
 }
 
-def apiBaseUrl = (project.findProperty('API_BASE_URL')
-        ?: localProps.getProperty('API_BASE_URL')
-        ?: 'https://vocl-for-bharat.aiprojecttester.workers.dev').toString().trim().replaceAll('/+$', '')
-def judgeCode = (project.findProperty('JUDGE_BYPASS_CODE')
-        ?: localProps.getProperty('JUDGE_BYPASS_CODE')
-        ?: project.findProperty('JUDGE_CODE')
-        ?: localProps.getProperty('JUDGE_CODE')
-        ?: '').toString().trim()
-def supabaseUrl = (project.findProperty('SUPABASE_URL')
-        ?: localProps.getProperty('SUPABASE_URL')
-        ?: '').toString().trim().replaceAll('/+$', '')
-def supabaseAnonKey = (project.findProperty('SUPABASE_ANON_KEY')
-        ?: localProps.getProperty('SUPABASE_ANON_KEY')
-        ?: '').toString().trim()
+def resolveConfig = { String key, String fallback = '' ->
+    def fromLocal = localProps.getProperty(key)?.toString()?.trim()
+    if (fromLocal) return fromLocal
+    def fromProp = project.findProperty(key)?.toString()?.trim()
+    if (fromProp) return fromProp
+    def fromEnv = System.getenv(key)?.toString()?.trim()
+    if (fromEnv) return fromEnv
+    return fallback
+}
+
+def apiBaseUrl = resolveConfig('API_BASE_URL', 'https://vocl-for-bharat.aiprojecttester.workers.dev').replaceAll('/+$', '')
+def judgeCode = resolveConfig('JUDGE_BYPASS_CODE', resolveConfig('JUDGE_CODE', ''))
+def supabaseUrl = resolveConfig('SUPABASE_URL', '').replaceAll('/+$', '')
+def supabaseAnonKey = resolveConfig('SUPABASE_ANON_KEY', '')
 
 def releaseStoreFile = (localProps.getProperty('RELEASE_STORE_FILE')
         ?: keystoreProps.getProperty('storeFile')
