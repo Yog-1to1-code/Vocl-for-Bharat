@@ -3,9 +3,13 @@ package com.vocl.hackathon.ui;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -56,12 +60,16 @@ public class DrillsFragment extends Fragment {
     private TextView tvHeroCategory;
     private TextView tvDrillsCount;
     private TextView tvEmptyDrills;
+    private View cardUpNext;
     private View btnStartHeroDrill;
 
     private TextView chipAll, chipDsa, chipSystemDesign, chipDevOps, chipCsFundamentals;
+    private EditText etSearchDrills;
+    private ImageButton btnClearSearch;
     private DrillAdapter adapter;
 
     private String selectedCategory = "All";
+    private String searchQuery = "";
     private Models.Problem heroProblem;
 
     @Nullable
@@ -85,6 +93,7 @@ public class DrillsFragment extends Fragment {
         tvHeroCategory = view.findViewById(R.id.tvHeroCategory);
         tvDrillsCount = view.findViewById(R.id.tvDrillsCount);
         tvEmptyDrills = view.findViewById(R.id.tvEmptyDrills);
+        cardUpNext = view.findViewById(R.id.cardUpNext);
         btnStartHeroDrill = view.findViewById(R.id.btnStartHeroDrill);
 
         chipAll = view.findViewById(R.id.chipAll);
@@ -92,6 +101,9 @@ public class DrillsFragment extends Fragment {
         chipSystemDesign = view.findViewById(R.id.chipSystemDesign);
         chipDevOps = view.findViewById(R.id.chipDevOps);
         chipCsFundamentals = view.findViewById(R.id.chipCsFundamentals);
+
+        etSearchDrills = view.findViewById(R.id.etSearchDrills);
+        btnClearSearch = view.findViewById(R.id.btnClearSearch);
 
         RecyclerView rvDrills = view.findViewById(R.id.rvDrills);
         adapter = new DrillAdapter(this::openBrief);
@@ -109,6 +121,18 @@ public class DrillsFragment extends Fragment {
         chipSystemDesign.setOnClickListener(v -> selectCategory("System Design"));
         chipDevOps.setOnClickListener(v -> selectCategory("DevOps"));
         chipCsFundamentals.setOnClickListener(v -> selectCategory("CS Fundamentals"));
+
+        etSearchDrills.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override
+            public void afterTextChanged(Editable s) {
+                searchQuery = s.toString().trim().toLowerCase(Locale.US);
+                btnClearSearch.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE);
+                applyCategoryFilter();
+            }
+        });
+        btnClearSearch.setOnClickListener(v -> etSearchDrills.setText(""));
 
         swipeRefresh.setColorSchemeColors(ContextCompat.getColor(requireContext(), R.color.vocl_green));
         swipeRefresh.setProgressBackgroundColorSchemeColor(ContextCompat.getColor(requireContext(), R.color.vocl_surface));
@@ -240,12 +264,23 @@ public class DrillsFragment extends Fragment {
                 : allProblems;
         List<Models.Problem> filtered = new ArrayList<>();
         for (Models.Problem p : source) {
-            if ("All".equals(selectedCategory) || selectedCategory.equalsIgnoreCase(p.category)) {
+            boolean matchesCat = "All".equals(selectedCategory) || selectedCategory.equalsIgnoreCase(p.category);
+            boolean matchesSearch = searchQuery.isEmpty()
+                    || (p.title != null && p.title.toLowerCase(Locale.US).contains(searchQuery))
+                    || (p.category != null && p.category.toLowerCase(Locale.US).contains(searchQuery))
+                    || (p.id != null && p.id.toLowerCase(Locale.US).contains(searchQuery));
+            if (matchesCat && matchesSearch) {
                 filtered.add(p);
             }
         }
         adapter.submitList(filtered);
+        if (cardUpNext != null) {
+            cardUpNext.setVisibility(searchQuery.isEmpty() ? View.VISIBLE : View.GONE);
+        }
         tvDrillsCount.setText(filtered.size() + " drills");
+        tvEmptyDrills.setText(filtered.isEmpty() && !allProblems.isEmpty()
+                ? "No drills match \"" + etSearchDrills.getText().toString().trim() + "\""
+                : "Loading interview drills...");
         tvEmptyDrills.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
