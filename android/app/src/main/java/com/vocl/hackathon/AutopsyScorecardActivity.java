@@ -1,0 +1,103 @@
+package com.vocl.hackathon;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+
+import com.vocl.hackathon.model.Models;
+
+import org.json.JSONObject;
+
+import java.util.List;
+import java.util.Locale;
+
+public class AutopsyScorecardActivity extends AppCompatActivity {
+
+    public static final String EXTRA_PROBLEM_JSON = "extra_problem_json";
+    public static final String EXTRA_SCORECARD_JSON = "extra_scorecard_json";
+    public static final String EXTRA_DURATION_SEC = "extra_duration_sec";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_autopsy_scorecard);
+
+        String probJson = getIntent().getStringExtra(EXTRA_PROBLEM_JSON);
+        String cardJson = getIntent().getStringExtra(EXTRA_SCORECARD_JSON);
+        int durationSec = getIntent().getIntExtra(EXTRA_DURATION_SEC, 0);
+
+        if (probJson == null || cardJson == null) {
+            finish();
+            return;
+        }
+
+        try {
+            Models.Problem problem = Models.Problem.fromJson(new JSONObject(probJson));
+            Models.AutopsyScorecard scorecard = Models.AutopsyScorecard.fromJson(new JSONObject(cardJson));
+
+            int mins = durationSec / 60;
+            int secs = durationSec % 60;
+
+            ((TextView) findViewById(R.id.tvScorecardProblemTitle)).setText(problem.title);
+            ((TextView) findViewById(R.id.tvScorecardMeta)).setText(String.format(
+                    Locale.US,
+                    "%s · %s · %dm %ds · %d hints",
+                    problem.category,
+                    problem.difficulty,
+                    mins,
+                    secs,
+                    scorecard.hintsUsed
+            ));
+
+            String scoreLabel = (scorecard.overallScore % 1.0 == 0.0)
+                    ? String.format(Locale.US, "%d/10", (int) scorecard.overallScore)
+                    : String.format(Locale.US, "%.1f/10", scorecard.overallScore);
+
+            TextView tvScore = findViewById(R.id.tvOverallScore);
+            tvScore.setText(scoreLabel);
+            if (scorecard.overallScore >= 7.5) {
+                tvScore.setTextColor(ContextCompat.getColor(this, R.color.vocl_green));
+            } else if (scorecard.overallScore >= 4.5) {
+                tvScore.setTextColor(ContextCompat.getColor(this, R.color.vocl_amber));
+            } else {
+                tvScore.setTextColor(ContextCompat.getColor(this, R.color.vocl_red));
+            }
+
+            ((TextView) findViewById(R.id.tvScorecardSummary)).setText(scorecard.summary);
+            ((TextView) findViewById(R.id.tvUserComplexity)).setText(scorecard.userComplexity);
+            ((TextView) findViewById(R.id.tvOptimalComplexity)).setText(
+                    scorecard.optimalComplexity.isEmpty() ? problem.optimalComplexity : scorecard.optimalComplexity
+            );
+
+            ((TextView) findViewById(R.id.tvMissedEdgeCases)).setText(
+                    formatBullets(scorecard.missedEdgeCases, "All key edge cases covered cleanly.")
+            );
+            ((TextView) findViewById(R.id.tvLogicIssues)).setText(
+                    formatBullets(scorecard.logicIssues, "No major logical flaws detected.")
+            );
+            ((TextView) findViewById(R.id.tvCommunicationFeedback)).setText(scorecard.communicationFeedback);
+
+            findViewById(R.id.btnTryAnotherDrill).setOnClickListener(v -> {
+                Intent home = new Intent(this, MainActivity.class);
+                home.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(home);
+                finish();
+            });
+        } catch (Exception e) {
+            finish();
+        }
+    }
+
+    private static String formatBullets(List<String> items, String emptyFallback) {
+        if (items == null || items.isEmpty()) return emptyFallback;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append("• ").append(items.get(i));
+        }
+        return sb.toString();
+    }
+}

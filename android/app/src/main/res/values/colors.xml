@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vocl_bg">#000000</color>
+    <color name="vocl_nav_bg">#08080A</color>
+    <color name="vocl_surface">#121214</color>
+    <color name="vocl_surface_elevated">#18181B</color>
+    <color name="vocl_surface_chip">#1C1C21</color>
+    <color name="vocl_border">#242428</color>
+    <color name="vocl_border_subtle">#1E1E22</color>
+
+    <color name="vocl_text_primary">#FFFFFF</color>
+    <color name="vocl_text_secondary">#D4D4D8</color>
+    <color name="vocl_text_muted">#8E8E93</color>
+    <color name="vocl_text_dim">#636368</color>
+
+    <color name="vocl_green">#28D763</color>
+    <color name="vocl_green_bg">#1428D763</color>
+    <color name="vocl_green_border">#4D28D763</color>
+
+    <color name="vocl_amber">#FF9F0A</color>
+    <color name="vocl_amber_bg">#1AFF9F0A</color>
+    <color name="vocl_amber_border">#52FF9F0A</color>
+
+    <color name="vocl_red">#FF453A</color>
+    <color name="vocl_red_soft">#FF6B6B</color>
+    <color name="vocl_red_bg">#18FF453A</color>
+    <color name="vocl_red_border">#59FF453A</color>
+
+    <color name="vocl_blue">#0A84FF</color>
+    <color name="vocl_blue_soft">#9AB8FF</color>
+</resources>

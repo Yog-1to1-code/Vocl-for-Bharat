@@ -1,0 +1,843 @@
+[
+  {
+    "id": "dsa-longest-palindromic-substring",
+    "title": "Longest Palindromic Substring",
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": ["Strings", "Two Pointers", "DP"],
+    "prompt": "Given a string s, find and return the longest contiguous substring of s that reads the same forwards and backwards. Talk me through your approach, time and space complexity, and how you handle both odd and even length palindromes.",
+    "constraints": [
+      "1 <= s.length <= 10^4",
+      "s consists only of ASCII digits and English letters",
+      "Target O(N^2) time and O(1) extra space (or O(N) with Manacher's)"
+    ],
+    "optimalComplexity": "O(N^2) time, O(1) space (Expand Around Center); O(N) time/space (Manacher's)",
+    "expectedEdgeCases": [
+      "Single character string",
+      "All identical characters (e.g. 'aaaaa')",
+      "Even-length palindrome (e.g. 'cbbd')",
+      "No palindrome longer than 1 character (e.g. 'abcdef')"
+    ],
+    "socraticHints": [
+      "Instead of checking every possible substring from the outside in, what happens if you pick each index as the center and expand outwards?",
+      "An odd-length palindrome has a single center character, while an even-length palindrome sits between two adjacent characters. How many total centers exist in a string of length N?",
+      "Run an expand helper twice per index i: once with (i, i) and once with (i, i + 1), tracking only the best start index and max length in O(1) space."
+    ]
+  },
+  {
+    "id": "dsa-lru-cache",
+    "title": "Design LRU Cache",
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 12,
+    "tags": ["HashMap", "Doubly Linked List", "Design"],
+    "prompt": "Design a Least Recently Used cache with a fixed positive capacity that supports get(key) and put(key, value), both in strict O(1) average time complexity. When capacity is exceeded, evict the least recently used key. Walk me through the exact data structures and pointer updates.",
+    "constraints": [
+      "1 <= capacity <= 3000",
+      "Up to 2 * 10^5 calls to get and put",
+      "Both get and put must run in O(1) average time"
+    ],
+    "optimalComplexity": "O(1) time per get/put, O(capacity) space",
+    "expectedEdgeCases": [
+      "Capacity equal to 1",
+      "Updating an existing key should not trigger eviction",
+      "Calling get on a missing key returns -1 without mutating order",
+      "Evicting tail node must also delete its key from the HashMap"
+    ],
+    "socraticHints": [
+      "A HashMap gives O(1) lookup, but it does not track recency order. What auxiliary structure lets you move an arbitrary element to the front in O(1)?",
+      "If you use a doubly linked list alongside the HashMap, what should the HashMap store as its value so you never have to traverse the list?",
+      "Store key -> Node pointers in the HashMap, use dummy head and tail sentinel nodes to avoid null checks, and store the key inside each Node so eviction can remove it from the map in O(1)."
+    ]
+  },
+  {
+    "id": "dsa-trapping-rain-water",
+    "title": "Trapping Rain Water",
+    "category": "DSA",
+    "difficulty": "Hard",
+    "estimatedMinutes": 12,
+    "tags": ["Two Pointers", "Monotonic Stack", "Arrays"],
+    "prompt": "You are given an array of non-negative integers representing an elevation map where the width of each bar is 1. Compute how much total rainwater can be trapped after raining. How do you optimize space down to O(1)?",
+    "constraints": [
+      "1 <= n <= 2 * 10^5",
+      "0 <= height[i] <= 10^5",
+      "Target O(N) time and O(1) extra space"
+    ],
+    "optimalComplexity": "O(N) time, O(1) space (Two Pointers)",
+    "expectedEdgeCases": [
+      "Fewer than 3 bars (0 water trapped)",
+      "Strictly increasing or strictly decreasing elevation array",
+      "Flat plateau or all zeros",
+      "Overflow considerations when summing large heights"
+    ],
+    "socraticHints": [
+      "At any single index i, what determines the water level standing above bar i?",
+      "You only need min(maxLeft, maxRight) - height[i]. If you place pointers at both ends, do you need to know the exact maxRight when maxLeft is already smaller than maxRight?",
+      "Maintain left, right, leftMax, and rightMax. Always advance the pointer on the side with the smaller height/max, adding maxSide - height[ptr] to the answer."
+    ]
+  },
+  {
+    "id": "dsa-course-schedule",
+    "title": "Course Schedule (Cycle Detection)",
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": ["Graphs", "Topological Sort", "BFS", "DFS"],
+    "prompt": "There are N courses labeled 0 to N-1, and a list of prerequisite pairs [a, b] meaning you must take course b before course a. Determine whether it is possible to finish all courses. Walk me through your graph representation and algorithm.",
+    "constraints": [
+      "1 <= N <= 10^5",
+      "0 <= prerequisites.length <= 2 * 10^5",
+      "Target O(V + E) time and O(V + E) space"
+    ],
+    "optimalComplexity": "O(V + E) time, O(V + E) space",
+    "expectedEdgeCases": [
+      "Zero prerequisites (always possible)",
+      "Disconnected graph components with a cycle in only one component",
+      "Self-loop prerequisite [a, a]",
+      "Duplicate prerequisite edges in input"
+    ],
+    "socraticHints": [
+      "If we model prerequisites as a directed graph, what graph property makes it impossible to complete all courses?",
+      "Think about Kahn's algorithm using in-degrees, or 3-color DFS. Which courses can you always take first?",
+      "Track in-degree for each node, push all 0-in-degree nodes into a queue, decrement neighbors' in-degrees as you pop, and check if visitedCount equals N."
+    ]
+  },
+  {
+    "id": "dsa-median-two-sorted-arrays",
+    "title": "Median of Two Sorted Arrays",
+    "category": "DSA",
+    "difficulty": "Hard",
+    "estimatedMinutes": 14,
+    "tags": ["Binary Search", "Divide and Conquer", "Arrays"],
+    "prompt": "Given two sorted arrays nums1 and nums2 of sizes m and n, return the median of the combined sorted elements in O(log(min(m, n))) time. Do not merge the arrays.",
+    "constraints": [
+      "0 <= m, n <= 10^5",
+      "1 <= m + n <= 2 * 10^5",
+      "Strict O(log(min(m, n))) time and O(1) space"
+    ],
+    "optimalComplexity": "O(log(min(m, n))) time, O(1) space",
+    "expectedEdgeCases": [
+      "One of the arrays is empty",
+      "Total length m + n is even vs odd",
+      "All elements in one array are smaller than all elements in the other",
+      "Partition lands at index 0 or length of an array (use -Infinity / +Infinity sentinels)"
+    ],
+    "socraticHints": [
+      "Finding the median is equivalent to partitioning the combined elements into a left half and right half of equal size where every left element is <= every right element.",
+      "If you pick a partition index i in the smaller array, is the partition index j in the larger array fixed automatically?",
+      "Binary search i in [0, m], set j = (m + n + 1) / 2 - i, and check A[i-1] <= B[j] and B[j-1] <= A[i], using -inf/+inf for out-of-bounds boundaries."
+    ]
+  },
+  {
+    "id": "dsa-koko-eating-bananas",
+    "title": "Koko Eating Bananas (Binary Search on Answer)",
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 9,
+    "tags": ["Binary Search", "Greedy", "Arrays"],
+    "prompt": "There are N piles of bananas and H hours before guards return. Each hour you choose one pile and eat at most K bananas from it; if the pile has fewer than K, you finish it and wait until the next hour. Find the minimum integer eating speed K to finish all piles within H hours.",
+    "constraints": [
+      "1 <= piles.length <= 10^5",
+      "piles.length <= H <= 10^9",
+      "1 <= piles[i] <= 10^9",
+      "Target O(N log(max(piles))) time"
+    ],
+    "optimalComplexity": "O(N log M) time where M = max(piles), O(1) space",
+    "expectedEdgeCases": [
+      "H equals piles.length (K must be max(piles))",
+      "Single huge pile of 10^9 bananas",
+      "Integer overflow when summing hours if using 32-bit int",
+      "Ceiling division (pile + K - 1) / K without floating-point precision errors"
+    ],
+    "socraticHints": [
+      "If eating speed K works within H hours, will any speed larger than K also work?",
+      "Because feasibility is monotonic, what is the tightest search range [low, high] for K?",
+      "Binary search K between 1 and max(piles). For each mid, sum ceil(pile / mid) using integer math (pile + mid - 1) / mid in 64-bit integers and shrink right if total <= H."
+    ]
+  },
+  {
+    "id": "dsa-subarray-sum-equals-k",
+    "title": "Subarray Sum Equals K",
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 9,
+    "tags": ["Prefix Sum", "HashMap", "Arrays"],
+    "prompt": "Given an integer array nums that can contain negative numbers, zeros, and positives, and an integer k, return the total number of contiguous subarrays whose sum equals k. Explain why sliding window fails here.",
+    "constraints": [
+      "1 <= nums.length <= 10^5",
+      "-1000 <= nums[i] <= 1000",
+      "-10^7 <= k <= 10^7",
+      "Target O(N) time and O(N) space"
+    ],
+    "optimalComplexity": "O(N) time, O(N) space",
+    "expectedEdgeCases": [
+      "Negative numbers and zeros causing multiple prefix sums to repeat",
+      "Subarray starting at index 0 (requires seeding map with {0: 1})",
+      "k = 0 with array of all zeros",
+      "Single element equal to k"
+    ],
+    "socraticHints": [
+      "Why can't you safely shrink a two-pointer sliding window when negative numbers are allowed?",
+      "If prefix[j] is the running sum up to index j, what earlier prefix sum value must exist for a subarray ending at j to sum to k?",
+      "Maintain a HashMap of prefixSum -> frequency initialized with {0: 1}. At each element, add freq[currSum - k] to count, then increment freq[currSum]."
+    ]
+  },
+  {
+    "id": "dsa-merge-k-sorted-lists",
+    "title": "Merge K Sorted Linked Lists",
+    "category": "DSA",
+    "difficulty": "Hard",
+    "estimatedMinutes": 11,
+    "tags": ["Heap", "Priority Queue", "Divide and Conquer", "Linked List"],
+    "prompt": "You are given an array of k linked lists, each sorted in ascending order. Merge all k linked lists into one sorted linked list and return its head. Compare a min-heap approach versus divide-and-conquer merging.",
+    "constraints": [
+      "0 <= k <= 10^4",
+      "Total nodes N across all lists <= 10^5",
+      "Target O(N log k) time"
+    ],
+    "optimalComplexity": "O(N log k) time, O(k) space (Min-Heap) or O(1) aux space (Iterative Pairwise Merge)",
+    "expectedEdgeCases": [
+      "k = 0 (empty input array)",
+      "Some or all individual lists are null/empty",
+      "Duplicate values across different lists",
+      "k = 1 (single list)"
+    ],
+    "socraticHints": [
+      "Merging lists one by one sequentially takes O(N * k) time. How can you pick the smallest head among k lists faster than O(k)?",
+      "What is the maximum number of nodes that need to live in a min-heap at any moment?",
+      "Push only the non-null head of each list into a size-k min-heap; pop the minimum, attach it to the result tail, and push its .next if non-null."
+    ]
+  },
+  {
+    "id": "dsa-sliding-window-maximum",
+    "title": "Sliding Window Maximum",
+    "category": "DSA",
+    "difficulty": "Hard",
+    "estimatedMinutes": 11,
+    "tags": ["Monotonic Deque", "Sliding Window", "Arrays"],
+    "prompt": "Given an integer array nums and a sliding window of size k moving one position at a time from left to right, return an array of the maximum element in each window. Aim for strict O(N) time.",
+    "constraints": [
+      "1 <= nums.length <= 10^5",
+      "1 <= k <= nums.length",
+      "Strict O(N) time and O(k) space"
+    ],
+    "optimalComplexity": "O(N) time, O(k) space",
+    "expectedEdgeCases": [
+      "k = 1 (output equals input)",
+      "k = nums.length (single output element)",
+      "All elements strictly decreasing or identical",
+      "Negative numbers in the array"
+    ],
+    "socraticHints": [
+      "A max-heap gives O(N log k). If a newer element entering the window is larger than older elements already in the window, can those older smaller elements ever become the maximum?",
+      "What data structure lets you discard smaller elements from the back and expire out-of-window indices from the front in O(1)?",
+      "Use a deque storing indices in decreasing order of values: pop from front if index <= i - k, pop from back while nums[back] <= nums[i], push i, and read nums[front] once i >= k - 1."
+    ]
+  },
+  {
+    "id": "dsa-coin-change-min-coins",
+    "title": "Coin Change (Minimum Coins)",
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": ["Dynamic Programming", "BFS", "Unbounded Knapsack"],
+    "prompt": "Given an array of distinct coin denominations and a target amount, return the fewest number of coins needed to make up that amount, or -1 if it is impossible. You have an infinite supply of each coin. Explain why greedy fails.",
+    "constraints": [
+      "1 <= coins.length <= 12",
+      "1 <= coins[i] <= 2^31 - 1",
+      "0 <= amount <= 10^4",
+      "Target O(amount * coins.length) time and O(amount) space"
+    ],
+    "optimalComplexity": "O(amount * len(coins)) time, O(amount) space",
+    "expectedEdgeCases": [
+      "amount = 0 (answer is 0)",
+      "No combination can form amount (return -1)",
+      "Coin denomination larger than amount",
+      "Greedy trap like coins = [1, 3, 4], amount = 6 (optimal is 3+3, not 4+1+1)"
+    ],
+    "socraticHints": [
+      "Before jumping to DP, give me a counterexample where always picking the largest coin fails.",
+      "Define dp[a] as the minimum coins needed for amount a. How does dp[a] relate to smaller amounts?",
+      "Initialize dp[0] = 0 and dp[1..amount] = amount + 1. For each a from 1 to amount and each coin <= a, set dp[a] = min(dp[a], 1 + dp[a - coin])."
+    ]
+  },
+  {
+    "id": "dsa-lca-binary-tree",
+    "title": "Lowest Common Ancestor of a Binary Tree",
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 9,
+    "tags": ["Trees", "DFS", "Recursion"],
+    "prompt": "Given a general binary tree (not a BST) and two distinct nodes p and q that exist in the tree, find their lowest common ancestor. A node can be a descendant of itself. Walk through your recursive return contract.",
+    "constraints": [
+      "2 <= number of nodes <= 10^5",
+      "All node values are unique",
+      "Target O(N) time and O(H) stack space"
+    ],
+    "optimalComplexity": "O(N) time, O(H) space",
+    "expectedEdgeCases": [
+      "p is a direct ancestor of q (or vice versa)",
+      "Skewed tree of height 10^5 (recursion stack depth risk)",
+      "p and q are in different subtrees of the root",
+      "What if p or q might not exist in the tree (follow-up)?"
+    ],
+    "socraticHints": [
+      "In a post-order DFS, what useful information should each subtree return to its parent?",
+      "If the left subtree returns non-null and the right subtree also returns non-null, what must the current node be?",
+      "Return root immediately if root is null, p, or q. Recurse left and right; if both are non-null return root, otherwise return whichever side is non-null."
+    ]
+  },
+  {
+    "id": "dsa-word-ladder",
+    "title": "Word Ladder (Shortest Transformation)",
+    "category": "DSA",
+    "difficulty": "Hard",
+    "estimatedMinutes": 12,
+    "tags": ["BFS", "Graphs", "Strings", "Bidirectional BFS"],
+    "prompt": "Given a beginWord, an endWord, and a dictionary wordList, find the length of the shortest transformation sequence from beginWord to endWord where only one letter changes at a time and every intermediate word must be in wordList.",
+    "constraints": [
+      "1 <= beginWord.length <= 10",
+      "1 <= wordList.length <= 5000",
+      "All words have the same length and lowercase English letters",
+      "Target O(N * L^2) time"
+    ],
+    "optimalComplexity": "O(N * L^2) time, O(N * L) space (faster in practice with Bidirectional BFS)",
+    "expectedEdgeCases": [
+      "endWord is not present in wordList (return 0 immediately)",
+      "beginWord equals endWord",
+      "No valid transformation path exists (disconnected graph)",
+      "Avoid revisiting words to prevent infinite cycles"
+    ],
+    "socraticHints": [
+      "Since every single-letter edit has uniform cost 1, which graph traversal guarantees the shortest path?",
+      "Comparing every pair of words takes O(N^2 * L). Since L <= 10, how can you generate neighbors faster?",
+      "Use BFS with a HashSet of unvisited words, either trying 26 letters per position or pre-indexing generic wildcard patterns like h*t -> [hot, hit]. Bidirectional BFS shrinks the search frontier even further."
+    ]
+  },
+  {
+    "id": "dsa-rotting-oranges",
+    "title": "Rotting Oranges (Multi-Source BFS)",
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 9,
+    "tags": ["BFS", "Matrix", "Graphs"],
+    "prompt": "In an M by N grid, 0 is an empty cell, 1 is a fresh orange, and 2 is a rotten orange. Every minute, any fresh orange 4-directionally adjacent to a rotten orange becomes rotten. Return the minimum minutes until no fresh orange remains, or -1 if impossible.",
+    "constraints": [
+      "1 <= M, N <= 1000",
+      "Target O(M * N) time and O(M * N) space"
+    ],
+    "optimalComplexity": "O(M * N) time, O(M * N) space",
+    "expectedEdgeCases": [
+      "Zero fresh oranges initially (return 0, not -1)",
+      "An isolated fresh orange surrounded by empty cells (return -1)",
+      "Multiple rotten oranges rotting different regions simultaneously",
+      "All cells are empty (return 0)"
+    ],
+    "socraticHints": [
+      "Why does running DFS or single-source BFS from each rotten orange separately fail or become inefficient?",
+      "How do you simulate all initially rotten oranges spreading simultaneously at minute 0?",
+      "Push all initially rotten cells into one BFS queue and count fresh oranges. Process level by level, decrementing freshCount when rotting neighbors; return minutes if freshCount == 0 else -1."
+    ]
+  },
+  {
+    "id": "dsa-serialize-deserialize-binary-tree",
+    "title": "Serialize and Deserialize Binary Tree",
+    "category": "DSA",
+    "difficulty": "Hard",
+    "estimatedMinutes": 12,
+    "tags": ["Trees", "BFS", "DFS", "Design"],
+    "prompt": "Design an algorithm to serialize a binary tree into a compact string and deserialize that string back into the exact original tree structure. Values can be negative or duplicated.",
+    "constraints": [
+      "0 <= number of nodes <= 10^4",
+      "-1000 <= Node.val <= 1000",
+      "Target O(N) time and O(N) space for both operations"
+    ],
+    "optimalComplexity": "O(N) time, O(N) space",
+    "expectedEdgeCases": [
+      "Empty tree (null root)",
+      "Negative and multi-digit node values",
+      "Duplicate values across the tree",
+      "Skewed tree (ensure representation stays O(N), not O(2^N) array indexing)"
+    ],
+    "socraticHints": [
+      "A single preorder traversal alone is ambiguous unless you also record something extra. What sentinel marker removes all ambiguity?",
+      "If you use heap-style 2i+1 array indexing on a skewed tree of 10^4 nodes, what happens to memory?",
+      "Use preorder DFS (or level-order BFS) with explicit null markers like '#' separated by commas. During deserialization, consume tokens sequentially with an index/iterator in O(N)."
+    ]
+  },
+  {
+    "id": "sd-upi-payment-ledger",
+    "title": "UPI Real-Time Payment Ledger",
+    "category": "System Design",
+    "difficulty": "Hard",
+    "estimatedMinutes": 15,
+    "tags": ["Fintech", "Idempotency", "Distributed Transactions", "India Scale"],
+    "prompt": "Design a real-time UPI payment processing and double-entry ledger service handling 50,000 transactions per second across Indian banks with strict zero-double-charge guarantees, even when mobile networks drop mid-request.",
+    "constraints": [
+      "50,000 TPS peak, p99 end-to-end latency < 2 seconds",
+      "Zero lost money and zero double debits (exact-once financial effect)",
+      "Handles flaky 4G mobile retries and bank timeout callbacks",
+      "Full auditability for NPCI reconciliation"
+    ],
+    "optimalComplexity": "Idempotency keys + Double-entry append-only ledger + Saga/State Machine + Async Reconciliation",
+    "expectedEdgeCases": [
+      "Client retries same payment after network timeout while first request succeeded",
+      "Issuer bank debits user but beneficiary bank times out (pending/deemed approved state)",
+      "Hot merchant account (e.g. IRCTC/Zomato) causing row-lock contention",
+      "Duplicate webhook/callback from NPCI switch"
+    ],
+    "socraticHints": [
+      "Suppose the user's phone loses signal right after tapping Pay and the app retries automatically. How do you guarantee we don't debit them twice?",
+      "Instead of mutating a single balance column in place, how do banks model transfers so every rupee is auditable and reconcilable?",
+      "Use client-generated idempotency keys, an append-only double-entry ledger with a state machine (INITIATED -> DEBITED -> CREDITED/REVERSED), outbox pattern for async bank calls, and sub-account sharding or batched settlements for hot merchants."
+    ]
+  },
+  {
+    "id": "sd-irctc-tatkal-queue",
+    "title": "IRCTC Tatkal Ticket Booking Queue",
+    "category": "System Design",
+    "difficulty": "Hard",
+    "estimatedMinutes": 15,
+    "tags": ["High Concurrency", "Inventory Locking", "Virtual Waiting Room", "India Scale"],
+    "prompt": "Design a Tatkal train ticket booking system where 2 million users hit the site simultaneously at 10:00 AM sharp for 50,000 seats. Prevent double-booking of seats, protect the database from meltdowns, and handle abandoned payment flows.",
+    "constraints": [
+      "2M concurrent users at 10:00 AM spike, 50K available seats",
+      "Zero double-allocated seats",
+      "Seat hold expires cleanly in 5 minutes if payment fails or user drops off",
+      "Fairness and bot/throttling protection"
+    ],
+    "optimalComplexity": "Edge Virtual Waiting Room + Redis Seat Hold TTL / Optimistic Locking + Partitioned Inventory DB",
+    "expectedEdgeCases": [
+      "User holds a seat, closes browser before paying — seat must return to pool",
+      "Payment gateway webhook arrives at minute 5:02 right after hold expired",
+      "Single popular train (e.g. Rajdhani Express) becoming a hot partition",
+      "Retry storms when users furiously refresh at 10:00:01 AM"
+    ],
+    "socraticHints": [
+      "If 2 million requests hit your primary SQL database at 10:00 AM, it will crash immediately. How do you shed or smooth load at the edge before touching inventory?",
+      "Once a user gets into booking, how do you temporarily reserve a seat while they complete UPI/card payment without holding an open DB transaction for 5 minutes?",
+      "Combine a CDN/edge virtual waiting room token, per-train partitioned inventory, a short-lived seat reservation state with expires_at (or Redis Lua/Redlock + DB unique constraint), and a reconciler that refunds late payments if the hold already expired."
+    ]
+  },
+  {
+    "id": "sd-swiggy-zomato-rider-tracking",
+    "title": "Swiggy / Zomato Live Rider Tracking",
+    "category": "System Design",
+    "difficulty": "Medium",
+    "estimatedMinutes": 14,
+    "tags": ["Geospatial", "WebSockets", "High Write Throughput", "India Scale"],
+    "prompt": "Design the live delivery partner location ingestion and customer map tracking system for a food delivery platform with 500,000 active riders sending GPS pings every 4 seconds and millions of customers watching live ETAs.",
+    "constraints": [
+      "500K active riders -> ~125K GPS writes/sec",
+      "End-to-end location update latency < 2 seconds to customer app",
+      "Battery and mobile data efficiency on budget Android phones",
+      "Must support nearby-rider matching for order dispatch"
+    ],
+    "optimalComplexity": "Geohash/H3 in-memory Redis Geo/Spatial index + Kafka stream + WebSocket/SSE fanout",
+    "expectedEdgeCases": [
+      "GPS jitter or tunnel dropouts causing rider icon to jump across roads",
+      "Rider app switches from 4G to 3G or goes offline mid-delivery",
+      "High-density metro areas (e.g. Bengaluru Koramangala) causing hot geospatial cells",
+      "Storing every raw GPS ping in primary RDBMS vs TTL in memory + cold object storage"
+    ],
+    "socraticHints": [
+      "125,000 writes per second will crush a standard relational database. Do you need strong ACID durability for a GPS ping that becomes stale in 4 seconds?",
+      "How do you efficiently query all available riders within 3 km of a restaurant without scanning all 500,000 riders?",
+      "Ingest pings over lightweight UDP/gRPC/HTTP2 into a location service that updates an in-memory Geospatial index (H3/Geohash/Redis GEO) with short TTL, pushes updates to subscribed customers via WebSockets/SSE, and asynchronously archives batches to Kafka/S3 for analytics."
+    ]
+  },
+  {
+    "id": "sd-global-url-shortener",
+    "title": "Global URL Shortener",
+    "category": "System Design",
+    "difficulty": "Medium",
+    "estimatedMinutes": 12,
+    "tags": ["Hashing", "Caching", "Read-Heavy", "Base62"],
+    "prompt": "Design a URL shortening service like bit.ly handling 100 million new URLs per month and a 100:1 read-to-write ratio, with sub-50ms redirect latency globally and basic click analytics.",
+    "constraints": [
+      "100M writes/month (~40 RPS), ~4,000–10,000 RPS reads (higher bursts)",
+      "Short code length 7 characters (Base62)",
+      "p99 redirect latency < 50ms",
+      "High availability for redirects even if analytics lags"
+    ],
+    "optimalComplexity": "Snowflake/KGS Base62 ID generation + CDN/Redis Read-Through Cache + Async Click Stream",
+    "expectedEdgeCases": [
+      "Hash collisions if truncating MD5/SHA256",
+      "301 Permanent vs 302 Temporary redirect trade-off for click analytics",
+      "Viral link causing a hot key in Redis",
+      "Malicious phishing URLs or expired links"
+    ],
+    "socraticHints": [
+      "Should redirects return HTTP 301 or HTTP 302 if you need accurate click counts?",
+      "How do you generate unique 7-character Base62 codes across multiple app servers without coordinating on a single database auto-increment lock?",
+      "Use a Key Generation Service (pre-allocated ID ranges per worker) or Snowflake ID encoded in Base62, cache hot mappings in Redis + CDN edge, use 302 for analytics, and log clicks asynchronously via Kafka so redirects never wait on analytics."
+    ]
+  },
+  {
+    "id": "sd-distributed-rate-limiter",
+    "title": "Distributed API Rate Limiter",
+    "category": "System Design",
+    "difficulty": "Medium",
+    "estimatedMinutes": 13,
+    "tags": ["Redis", "Algorithms", "API Gateway", "Distributed Systems"],
+    "prompt": "Design a distributed rate limiter sitting in front of an API gateway serving 500,000 requests per second across multiple regions. Support per-user and per-API-key quotas with minimal added latency.",
+    "constraints": [
+      "500K RPS global traffic",
+      "Added latency < 5ms p99",
+      "Must prevent boundary-burst abuse (e.g. 2x limit across minute boundary)",
+      "Graceful degradation if the rate-limiter store has an outage"
+    ],
+    "optimalComplexity": "Token Bucket or Sliding Window Counter in Redis via atomic Lua script + local in-memory fallback",
+    "expectedEdgeCases": [
+      "Race condition between GET count and INCR count across concurrent gateway nodes",
+      "Fixed window boundary spike allowing 2x traffic in 2 seconds",
+      "Redis cluster unreachable — fail-open vs fail-closed trade-off",
+      "Clock skew across distributed gateway servers"
+    ],
+    "socraticHints": [
+      "Why does a naive Fixed Window counter allow a client to send double the quota in a short burst?",
+      "If two API gateway servers read a Redis counter simultaneously, increment locally, and write back, what goes wrong?",
+      "Use Token Bucket or Sliding Window Counter executed atomically inside a Redis Lua script (using Redis server time to avoid clock skew), shard by API key, and decide fail-open with local approximate token buckets if Redis is unreachable."
+    ]
+  },
+  {
+    "id": "sd-whatsapp-group-messaging",
+    "title": "WhatsApp 1:1 & Group Messaging",
+    "category": "System Design",
+    "difficulty": "Hard",
+    "estimatedMinutes": 15,
+    "tags": ["WebSockets", "Messaging", "Offline Sync", "Fan-out"],
+    "prompt": "Design a real-time chat system like WhatsApp supporting 1:1 chats, group chats up to 1,000 members, delivery/read receipts (single tick, double tick, blue tick), and reliable offline message delivery.",
+    "constraints": [
+      "50M concurrent persistent connections",
+      "Low-latency delivery (< 200ms online) and guaranteed ordering per chat",
+      "Messages must survive offline periods and sync cleanly on reconnect",
+      "Efficient media sharing without routing large files through chat servers"
+    ],
+    "optimalComplexity": "Stateful WebSocket Gateway + Session Registry + Message Queue/Inbox + Pre-signed Object Storage for Media",
+    "expectedEdgeCases": [
+      "User has poor connectivity and sends duplicate messages on retry",
+      "Group message fan-out when 800 of 1,000 members are offline",
+      "Out-of-order delivery across flaky networks (client sequence IDs)",
+      "User switches devices or has multiple linked web/mobile sessions"
+    ],
+    "socraticHints": [
+      "When User A sends a message to User B, how does Gateway Server 1 know which Gateway Server holds User B's active WebSocket connection?",
+      "What is the difference between a single tick (server ack) and a double tick (recipient device ack) in your message lifecycle?",
+      "Maintain a Redis/KV user-to-gateway session map, persist undelivered messages in a partitioned inbox store (e.g. Cassandra/ScyllaDB keyed by user_id/chat_id) until ACKed, use per-chat sequence numbers for ordering, and upload media directly to S3/CDN via signed URLs."
+    ]
+  },
+  {
+    "id": "devops-postgres-99-cpu",
+    "title": "Postgres Primary Hitting 99% CPU",
+    "category": "DevOps",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": ["PostgreSQL", "Incident Response", "Query Tuning", "Connection Pooling"],
+    "prompt": "Production alert: Your primary PostgreSQL database just spiked to 99% CPU and API latency jumped from 40ms to 8 seconds after a routine afternoon deploy. Walk me through your live triage, mitigation, and root-cause steps.",
+    "constraints": [
+      "Primary DB serves live checkout traffic — avoid full downtime if possible",
+      "Must identify offending queries within 2 minutes",
+      "Separate immediate mitigation from long-term fix"
+    ],
+    "optimalComplexity": "Inspect pg_stat_activity & pg_stat_statements -> Mitigate (kill runaway/rollback/pooler) -> EXPLAIN ANALYZE & CONCURRENTLY index",
+    "expectedEdgeCases": [
+      "Running CREATE INDEX without CONCURRENTLY locks writes in production",
+      "Connection storm (hundreds of active connections thrashing CPU context switches)",
+      "Stale table statistics causing planner to switch from Index Scan to Seq Scan",
+      "Long-running idle-in-transaction holding locks and preventing autovacuum"
+    ],
+    "socraticHints": [
+      "Before changing any config or scaling up hardware, which two Postgres system views tell you what is burning CPU right now?",
+      "Suppose you find a newly deployed query doing a sequential scan on a 50M-row table. What happens if you run a standard CREATE INDEX right now?",
+      "Check pg_stat_activity and pg_stat_statements, terminate runaway queries or roll back the bad deploy / route reads to replicas, verify PgBouncer pooling, and add the missing index using CREATE INDEX CONCURRENTLY."
+    ]
+  },
+  {
+    "id": "devops-k8s-oom-crashloop",
+    "title": "Kubernetes CrashLoopBackOff (OOMKilled)",
+    "category": "DevOps",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": ["Kubernetes", "Memory", "Containers", "Debugging"],
+    "prompt": "Your payment microservice pods in Kubernetes are cycling in CrashLoopBackOff every 4 minutes with Exit Code 137 (OOMKilled). How do you diagnose whether it is a memory leak, a sudden traffic spike, or a JVM/Node heap misconfiguration?",
+    "constraints": [
+      "Exit code 137 indicates SIGKILL from Linux kernel OOM killer",
+      "Service is running in containers with cgroup memory limits",
+      "Need safe diagnosis without losing pod evidence"
+    ],
+    "optimalComplexity": "kubectl describe/logs --previous -> Check cgroup vs runtime heap flags -> Heap dump/profiler -> Right-size limits & fix leak",
+    "expectedEdgeCases": [
+      "Runtime (JVM/Node) reading host RAM instead of container cgroup limit",
+      "kubectl logs without --previous misses the crash output",
+      "Native/off-heap memory (buffers, image processing) exceeding container limit even when heap looks fine",
+      "Simply raising memory limit masks a true memory leak and only delays the crash"
+    ],
+    "socraticHints": [
+      "When a pod restarts in CrashLoopBackOff, how do you inspect the logs and termination reason of the container that just died?",
+      "Why can a Java or Node.js process get OOMKilled inside a 1GB container even though the node has 32GB of RAM?",
+      "Run kubectl describe pod and kubectl logs --previous, compare container memory metrics (sawtooth vs monotonic climb), verify cgroup-aware heap flags (-XX:MaxRAMPercentage or --max-old-space-size), and capture a heap profile before tuning limits."
+    ]
+  },
+  {
+    "id": "devops-redis-cache-stampede",
+    "title": "Redis Cache Stampede (Thundering Herd)",
+    "category": "DevOps",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": ["Redis", "Caching", "Reliability", "Backend"],
+    "prompt": "Every hour on the dot, your e-commerce homepage API latency spikes and your database gets hammered for 30 seconds right when a popular hot key expires in Redis. Explain why this happens and how to eliminate it.",
+    "constraints": [
+      "10,000 concurrent requests hit the same hot catalog key",
+      "DB query to recompute the key takes 1.5 seconds",
+      "Zero stale-forever data; must refresh cleanly"
+    ],
+    "optimalComplexity": "Request Coalescing (Singleflight/Mutex) + TTL Jitter + Probabilistic Early Refresh / Stale-While-Revalidate",
+    "expectedEdgeCases": [
+      "Lock holder crashes mid-recompute (must set a short TTL on the mutex lock)",
+      "Thousands of unrelated keys expiring at the exact same timestamp (synchronized TTLs)",
+      "Cache penetration for non-existent IDs (cache negative/null markers briefly)",
+      "Redis node failover wiping warm cache simultaneously (cold-start amplification)"
+    ],
+    "socraticHints": [
+      "If 5,000 requests miss Redis in the same 100 milliseconds while the first DB query is still running, what do all 5,000 app threads do?",
+      "How can you ensure only ONE worker recomputes the value from the database while the other 4,999 either wait briefly or serve slightly stale data?",
+      "Use singleflight/distributed mutex locking with a short lease TTL, add random jitter to TTLs so keys don't expire together, and serve stale-while-revalidate or trigger background refresh before hard expiry."
+    ]
+  },
+  {
+    "id": "devops-502-bad-gateway-spike",
+    "title": "Sudden 502 Bad Gateway Spike",
+    "category": "DevOps",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": ["Nginx", "Load Balancer", "HTTP", "Networking"],
+    "prompt": "Your reverse proxy / AWS ALB suddenly starts returning HTTP 502 Bad Gateway on 15% of requests during peak traffic, while backend app servers show low CPU and no uncaught exceptions in application logs. Where do you look?",
+    "constraints": [
+      "502 originates at the load balancer / proxy layer",
+      "Backend CPU is healthy (< 30%)",
+      "Must distinguish upstream crash, keep-alive timeout mismatch, and socket exhaustion"
+    ],
+    "optimalComplexity": "Check LB access/error logs -> Compare keep-alive idle timeouts (ALB vs upstream) -> Check listen backlog, ulimit/ephemeral ports & health checks",
+    "expectedEdgeCases": [
+      "Classic keep-alive race: upstream idle timeout (e.g. Node 5s) is shorter than ALB idle timeout (60s)",
+      "Proxy header buffer too small for large cookies/JWTs",
+      "Graceful shutdown missing (SIGTERM kills in-flight connections during rolling deploy)",
+      "Max open file descriptors (ulimit -n) or TCP listen backlog saturated"
+    ],
+    "socraticHints": [
+      "If the app servers aren't crashing and CPU is low, what does a 502 from a load balancer actually mean at the TCP/HTTP connection level?",
+      "Think about persistent HTTP keep-alive connections: what happens if the backend closes an idle socket at 5 seconds right as the load balancer tries to reuse it at 5.001 seconds?",
+      "Check LB logs for 'upstream prematurely closed connection', ensure upstream keepAliveTimeout is strictly greater than the ALB/Nginx idle timeout, verify graceful SIGTERM draining during deploys, and check file descriptor limits."
+    ]
+  },
+  {
+    "id": "devops-memory-leak-worker",
+    "title": "Memory Leak in Node / Python Worker",
+    "category": "DevOps",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": ["Memory Leak", "Profiling", "Node.js", "Python"],
+    "prompt": "A background job worker processes 500 messages per minute. Its RSS memory climbs steadily from 200 MB to 4 GB over 18 hours until it crashes, even though each job is stateless. Walk me through how you isolate and fix the leak.",
+    "constraints": [
+      "Reproduces slowly over hours in production",
+      "Cannot attach an interactive debugger that pauses production traffic indefinitely",
+      "Need concrete root-cause evidence, not guesswork"
+    ],
+    "optimalComplexity": "Heap snapshots diff (3-snapshot technique) / tracemalloc -> Inspect retainers -> Fix unbounded caches, listeners, or closures",
+    "expectedEdgeCases": [
+      "Unbounded in-memory Map/dict cache without eviction (LRU)",
+      "Event listeners registered per job without removeListener",
+      "Global array / logging buffer or circular references keeping closures alive",
+      "Allocator fragmentation (glibc malloc/arena bloat) mimicking a leak"
+    ],
+    "socraticHints": [
+      "Why is taking a single heap snapshot usually not enough to pinpoint a slow memory leak?",
+      "What common coding patterns in stateless workers accidentally retain references across jobs?",
+      "Take three heap snapshots over time (baseline, +T, +2T) via Node --heap-prof/inspector or Python tracemalloc, diff objects allocated between snapshots 1 and 2 that are still retained in 3, and inspect retainer paths for unbounded Maps, leaked event listeners, or unclosed clients."
+    ]
+  },
+  {
+    "id": "devops-slow-checkout-queries",
+    "title": "Slow E-Commerce Order History Queries",
+    "category": "DevOps",
+    "difficulty": "Easy",
+    "estimatedMinutes": 9,
+    "tags": ["SQL", "Indexing", "Pagination", "Performance"],
+    "prompt": "Your 'My Orders' API query `SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 20 OFFSET 20000` takes 3.5 seconds on a 100M-row table, even though there is an index on `user_id` and another separate index on `created_at`. Why is it slow and how do you fix it?",
+    "constraints": [
+      "100M rows in orders table",
+      "Query must return in < 30ms",
+      "Users frequently paginate deep into order history"
+    ],
+    "optimalComplexity": "Composite index (user_id, created_at DESC) + Keyset (Cursor) Pagination instead of deep OFFSET",
+    "expectedEdgeCases": [
+      "Column order in composite index: (created_at, user_id) vs (user_id, created_at)",
+      "Deep OFFSET 20000 forces DB to scan and discard 20,000 rows even with a good index",
+      "Tie-breaking cursor pagination when two orders share the exact same created_at timestamp",
+      "SELECT * forcing heap table fetches instead of covering/narrow projection"
+    ],
+    "socraticHints": [
+      "Having two separate single-column indexes rarely gives an optimal sorted scan. What single index satisfies both the WHERE equality and the ORDER BY?",
+      "Even with a composite index on (user_id, created_at DESC), why does OFFSET 20000 stay slow?",
+      "Create a composite index on (user_id, created_at DESC, id DESC) and replace OFFSET pagination with keyset/cursor pagination using WHERE user_id = ? AND (created_at, id) < (?, ?) LIMIT 20."
+    ]
+  },
+  {
+    "id": "cs-os-deadlocks",
+    "title": "OS Deadlocks: Conditions & Prevention",
+    "category": "CS Fundamentals",
+    "difficulty": "Easy",
+    "estimatedMinutes": 8,
+    "tags": ["Operating Systems", "Concurrency", "Deadlock"],
+    "prompt": "Explain the four Coffman conditions required for a deadlock to occur, give a concrete real-world example of two threads deadlocking, and explain the most practical way engineers prevent deadlocks in production code.",
+    "constraints": [
+      "Cover all 4 necessary conditions clearly",
+      "Contrast prevention vs avoidance vs detection",
+      "Give a practical production lock-ordering solution"
+    ],
+    "optimalComplexity": "Mutual Exclusion, Hold & Wait, No Preemption, Circular Wait -> Break Circular Wait via strict global lock ordering",
+    "expectedEdgeCases": [
+      "Livelock vs Deadlock vs Starvation distinction",
+      "Banker's Algorithm is rarely used in general OSes because max resource needs aren't known upfront",
+      "Database deadlocks handled via wait-for graph detection + victim transaction abort",
+      "Try-lock with timeout + backoff as an alternative when ordering isn't possible"
+    ],
+    "socraticHints": [
+      "If Thread 1 locks Account A then requests Account B, while Thread 2 locks Account B then requests Account A, which of the four conditions is causing the cycle?",
+      "Of the four Coffman conditions, which one is usually the easiest and cleanest to break in application code without hurting concurrency?",
+      "Break Circular Wait by enforcing a strict global lock acquisition order (e.g. always lock lower account_id first), or use tryLock with timeout and jittered retry."
+    ]
+  },
+  {
+    "id": "cs-virtual-memory-paging",
+    "title": "Virtual Memory, Paging & TLB",
+    "category": "CS Fundamentals",
+    "difficulty": "Medium",
+    "estimatedMinutes": 9,
+    "tags": ["Operating Systems", "Memory", "Hardware"],
+    "prompt": "Walk me through step by step what happens inside the CPU and OS when a process accesses a virtual memory address—covering the TLB, multi-level page tables, page faults, and why thrashing happens.",
+    "constraints": [
+      "Explain virtual-to-physical translation flow accurately",
+      "Distinguish minor vs major page faults",
+      "Explain why multi-level page tables exist instead of one flat table"
+    ],
+    "optimalComplexity": "TLB lookup -> MMU multi-level page table walk -> Page Fault trap to OS -> Disk I/O if swapped -> Update PTE & TLB",
+    "expectedEdgeCases": [
+      "Context switch flushing TLB (mitigated by ASID/PCID tags)",
+      "Copy-on-Write (CoW) causing a minor page fault on fork()",
+      "Thrashing when combined working sets exceed physical RAM",
+      "Huge pages (2MB/1GB) reducing TLB misses for memory-intensive DBs"
+    ],
+    "socraticHints": [
+      "If every memory instruction had to read a page table in RAM first, memory access would be 2x slower. What hardware cache avoids this?",
+      "On a 64-bit system, why can't each process store a single contiguous flat array mapping every virtual page?",
+      "The MMU checks the TLB first; on a miss it walks the multi-level page table (saving memory by omitting unused regions). If the page isn't in RAM, a page fault traps to the OS to load it from disk (major fault) or map an existing page (minor fault)."
+    ]
+  },
+  {
+    "id": "cs-dbms-acid-isolation",
+    "title": "DBMS ACID & Isolation Levels",
+    "category": "CS Fundamentals",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": ["Databases", "Transactions", "MVCC", "Concurrency"],
+    "prompt": "Explain the four SQL transaction isolation levels, the anomalies each one prevents (dirty read, non-repeatable read, phantom read), and how MVCC lets readers avoid blocking writers in Postgres or InnoDB.",
+    "constraints": [
+      "Cover Read Uncommitted, Read Committed, Repeatable Read, Serializable",
+      "Explain MVCC snapshots accurately",
+      "Address write skew under Snapshot Isolation"
+    ],
+    "optimalComplexity": "Isolation hierarchy + MVCC row versioning + SELECT FOR UPDATE / Serializable SSI for write skew",
+    "expectedEdgeCases": [
+      "Write skew anomaly (e.g. two on-call doctors both going off-call simultaneously under Snapshot Isolation)",
+      "Lost update problem under Read Committed without row locking",
+      "Difference between MySQL InnoDB gap locks vs Postgres SSI for phantoms",
+      "MVCC dead tuples requiring VACUUM in PostgreSQL"
+    ],
+    "socraticHints": [
+      "What is the difference between a non-repeatable read and a phantom read?",
+      "If two transactions read the same row concurrently and one updates it, how does Postgres allow the reader to see the old consistent value without waiting for a read lock?",
+      "MVCC keeps multiple row versions tagged with transaction IDs so readers read a consistent snapshot. However, Snapshot Isolation still allows write skew, which requires SELECT FOR UPDATE or Serializable isolation."
+    ]
+  },
+  {
+    "id": "cs-dbms-bplus-trees",
+    "title": "B+ Trees vs Hash Indexes & LSM Trees",
+    "category": "CS Fundamentals",
+    "difficulty": "Medium",
+    "estimatedMinutes": 9,
+    "tags": ["Databases", "Storage Engines", "Indexing"],
+    "prompt": "Why do relational databases like Postgres and MySQL default to B+ Trees for indexes instead of Binary Search Trees or Hash Tables? And when would you prefer an LSM Tree instead?",
+    "constraints": [
+      "Compare disk I/O fan-out of BST vs B+ Tree",
+      "Explain Hash Index limitations",
+      "Compare B+ Tree vs LSM Tree read/write amplification trade-offs"
+    ],
+    "optimalComplexity": "High fan-out page-aligned B+ Tree (3-4 disk reads for millions of rows, fast range scans) vs LSM Tree (sequential write-optimized)",
+    "expectedEdgeCases": [
+      "Random UUIDv4 primary keys causing B+ Tree page splits and fragmentation",
+      "B+ Tree leaf-node linked list enabling fast range queries and ORDER BY",
+      "Hash indexes cannot answer range queries (<, >, BETWEEN) or prefix LIKE",
+      "LSM Trees need Bloom filters and compaction to keep read amplification low"
+    ],
+    "socraticHints": [
+      "Disks and SSDs read data in 4KB–16KB pages, not individual bytes. Why does a binary tree perform poorly on disk compared to a tree with branching factor 500?",
+      "Why do B+ Trees store data pointers only in leaf nodes and link the leaves together?",
+      "Keeping internal nodes key-only maximizes branching factor so a 100M-row table is only 3–4 levels deep, linked leaves make range scans sequential, whereas LSM Trees turn random writes into sequential append-only logs at the cost of read/compaction overhead."
+    ]
+  },
+  {
+    "id": "cs-networking-tcp-tls",
+    "title": "TCP vs UDP & TLS 1.3 Handshake",
+    "category": "CS Fundamentals",
+    "difficulty": "Easy",
+    "estimatedMinutes": 9,
+    "tags": ["Networking", "TCP", "TLS", "HTTPS"],
+    "prompt": "Trace what happens over the network from the moment a browser hits an HTTPS endpoint—covering TCP 3-way handshake, TLS 1.3 handshake, why both asymmetric and symmetric crypto are used, and why HTTP/3 moved to QUIC over UDP.",
+    "constraints": [
+      "Explain SYN, SYN-ACK, ACK accurately",
+      "Explain TLS 1.3 1-RTT key exchange vs older 2-RTT TLS 1.2",
+      "Explain TCP head-of-line blocking vs QUIC streams"
+    ],
+    "optimalComplexity": "TCP 3-way (1 RTT) + TLS 1.3 (1 RTT, ECDHE + Cert + Symmetric AES-GCM) -> QUIC combines transport+TLS in 1 RTT over UDP without HoL blocking",
+    "expectedEdgeCases": [
+      "Why asymmetric crypto (RSA/ECDSA) isn't used to encrypt the whole HTTP payload (too slow)",
+      "TCP Head-of-Line blocking stalling all multiplexed HTTP/2 streams on one lost packet",
+      "Perfect Forward Secrecy via ephemeral Diffie-Hellman (ECDHE)",
+      "Connection migration in QUIC when switching from Wi-Fi to 4G"
+    ],
+    "socraticHints": [
+      "Why does HTTPS use asymmetric cryptography during the handshake, then switch to symmetric encryption like AES-GCM for the actual HTTP data?",
+      "HTTP/2 already multiplexes multiple streams over one TCP connection. What happens if a single TCP packet is lost?",
+      "TCP guarantees strict in-order byte delivery, stalling every HTTP/2 stream on one lost packet. QUIC runs over UDP with independent streams and folds TLS 1.3 into the handshake for 1-RTT setup and Wi-Fi-to-4G connection migration."
+    ]
+  },
+  {
+    "id": "cs-concurrency-locks-cas",
+    "title": "Mutexes, Semaphores & Lock-Free CAS",
+    "category": "CS Fundamentals",
+    "difficulty": "Medium",
+    "estimatedMinutes": 9,
+    "tags": ["Concurrency", "Multithreading", "OS", "Lock-Free"],
+    "prompt": "Compare a mutex, a counting semaphore, a spinlock, and an atomic Compare-And-Swap (CAS) operation. When does a spinlock outperform a sleeping mutex, and what is the ABA problem in lock-free programming?",
+    "constraints": [
+      "Distinguish ownership semantics of Mutex vs Semaphore",
+      "Explain user/kernel context switch cost of blocking mutexes",
+      "Explain CAS and the ABA problem clearly"
+    ],
+    "optimalComplexity": "Mutex (ownership, mutual exclusion) vs Semaphore (signaling/N permits) vs Spinlock (short critical section, multi-core) vs CAS (lock-free atomic hardware instruction)",
+    "expectedEdgeCases": [
+      "Using a spinlock on a single-core CPU wastes the entire time slice",
+      "Priority inversion when a low-priority thread holds a mutex needed by a high-priority thread",
+      "ABA problem in CAS (value changes A -> B -> A; solved via versioned/tagged pointers)",
+      "False sharing when two threads atomically update adjacent variables on the same CPU cache line"
+    ],
+    "socraticHints": [
+      "Can Thread B safely unlock a mutex that Thread A locked? How does that differ from a semaphore?",
+      "If a critical section only increments a counter and takes 20 nanoseconds, why might a blocking OS mutex be slower than spinning or using an atomic instruction?",
+      "Blocking incurs a kernel syscall and context switch (~microseconds), so short sections favor atomic CAS or brief adaptive spinning on multi-core CPUs. Watch out for the ABA problem in CAS, solved with monotonic version tags."
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Vocl" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/vocl_bg</item>
+        <item name="android:colorBackground">@color/vocl_bg</item>
+        <item name="android:statusBarColor">@color/vocl_bg</item>
+        <item name="android:navigationBarColor">@color/vocl_nav_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="colorPrimary">@color/vocl_green</item>
+        <item name="colorSecondary">@color/vocl_green</item>
+        <item name="colorSurface">@color/vocl_surface</item>
+        <item name="colorOnSurface">@color/vocl_text_primary</item>
+    </style>
+</resources>
