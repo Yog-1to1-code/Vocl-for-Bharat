@@ -63,6 +63,7 @@ export function App() {
   const [finalDurationSec, setFinalDurationSec] = useState(0);
   const [finalTranscript, setFinalTranscript] = useState<TranscriptTurn[]>([]);
   const [finalAudioUploaded, setFinalAudioUploaded] = useState(false);
+  const [isNewPersonalBest, setIsNewPersonalBest] = useState(false);
 
   const sessionMetaRef = useRef<StartSessionResponse | null>(null);
   const liveClientRef = useRef<GeminiLiveClient | null>(null);
@@ -95,6 +96,17 @@ export function App() {
     [savedSessions]
   );
 
+  const bestScoresByProblem = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const s of savedSessions) {
+      const prev = map[s.problem.id];
+      if (prev === undefined || s.scorecard.overallScore > prev) {
+        map[s.problem.id] = s.scorecard.overallScore;
+      }
+    }
+    return map;
+  }, [savedSessions]);
+
   const handleSelectProblem = useCallback((problem: Problem) => {
     setSelectedProblem(problem);
     setError(null);
@@ -107,6 +119,7 @@ export function App() {
     setFinalDurationSec(record.durationSec);
     setFinalTranscript(record.transcript ?? []);
     setFinalAudioUploaded(Boolean(record.audioUploaded));
+    setIsNewPersonalBest(false);
     setScreen('autopsy');
   }, []);
 
@@ -215,6 +228,10 @@ export function App() {
           clientTelemetry: result.telemetry,
         });
 
+        const previousBest = bestScoresByProblem[selectedProblem.id];
+        const beatPrevious =
+          previousBest !== undefined && graded.overallScore > previousBest;
+
         const updatedHistory = saveCompletedSession({
           id: sessionMeta.sessionId,
           problem: selectedProblem,
@@ -229,6 +246,7 @@ export function App() {
         setFinalDurationSec(durationSec);
         setFinalTranscript(result.transcript);
         setFinalAudioUploaded(result.audioUploaded);
+        setIsNewPersonalBest(beatPrevious);
         setScorecard(graded);
         setScreen('autopsy');
       } catch (err) {
@@ -433,6 +451,7 @@ export function App() {
             durationSec={finalDurationSec}
             transcript={finalTranscript}
             audioUploaded={finalAudioUploaded}
+            isPersonalBest={isNewPersonalBest}
             onBackToDrills={handleBackToGrades}
             onRetryDrill={handleRetryDrill}
             onNextDrill={handleNextDrill}
@@ -467,6 +486,7 @@ export function App() {
             loading={loadingProblems}
             streakDays={streakDays}
             completedToday={completedToday}
+            bestScores={bestScoresByProblem}
             onSelectProblem={handleSelectProblem}
           />
         )}

@@ -81,6 +81,45 @@ export function PocketCallScreen({
     }
   }, [liveCaption]);
 
+  // Desktop keyboard shortcuts: M (Mute), P (Pause), B (Brief), H (Hint)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'm' && !ending && !paused) {
+        e.preventDefault();
+        onToggleMute();
+      } else if (
+        key === 'p' &&
+        !ending &&
+        sessionState !== 'connecting'
+      ) {
+        e.preventDefault();
+        onTogglePause();
+      } else if (key === 'b') {
+        e.preventDefault();
+        setShowBrief((v) => !v);
+      } else if (
+        key === 'h' &&
+        !ending &&
+        !paused &&
+        sessionState !== 'connecting' &&
+        sessionState !== 'reconnecting'
+      ) {
+        e.preventDefault();
+        onAskHint();
+      } else if (key === 'escape' && showBrief) {
+        e.preventDefault();
+        setShowBrief(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [ending, paused, sessionState, showBrief, onToggleMute, onTogglePause, onAskHint]);
+
   const effectiveState: LiveSessionState = paused ? 'paused' : sessionState;
   const meta = STATE_META[effectiveState];
   const clampedAmp = paused ? 0 : Math.max(0, Math.min(1, amplitude));
@@ -105,6 +144,7 @@ export function PocketCallScreen({
             className={`hig-brief-pill ${showBrief ? 'active' : ''}`}
             onClick={() => setShowBrief((v) => !v)}
             aria-expanded={showBrief}
+            title="Toggle Problem Brief (B)"
           >
             <BookOpen size={14} />
             <span>Brief</span>
@@ -165,7 +205,7 @@ export function PocketCallScreen({
               className={`hig-dock-btn ${muted ? 'btn-muted' : ''}`}
               onClick={onToggleMute}
               disabled={ending || paused}
-              title={muted ? 'Unmute microphone' : 'Mute microphone'}
+              title={muted ? 'Unmute microphone (M)' : 'Mute microphone (M)'}
               aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
             >
               {muted ? <MicOff size={19} /> : <Mic size={19} />}
@@ -176,7 +216,7 @@ export function PocketCallScreen({
               className={`hig-dock-btn ${paused ? 'btn-paused' : ''}`}
               onClick={onTogglePause}
               disabled={ending || sessionState === 'connecting'}
-              title={paused ? 'Resume session' : 'Pause session'}
+              title={paused ? 'Resume session (P)' : 'Pause session (P)'}
               aria-label={paused ? 'Resume session' : 'Pause session'}
             >
               {paused ? <Play size={19} /> : <Pause size={19} />}
@@ -192,7 +232,7 @@ export function PocketCallScreen({
                 sessionState === 'connecting' ||
                 sessionState === 'reconnecting'
               }
-              title="Ask Socratic Hint"
+              title="Ask Socratic Hint (H)"
               aria-label="Ask Socratic Hint"
             >
               <Lightbulb size={19} />

@@ -18,6 +18,7 @@ interface AutopsyScorecardProps {
   durationSec: number;
   transcript?: TranscriptTurn[];
   audioUploaded?: boolean;
+  isPersonalBest?: boolean;
   onBackToDrills: () => void;
   onRetryDrill: () => void;
   onNextDrill: () => void;
@@ -61,6 +62,7 @@ export function AutopsyScorecard({
   durationSec,
   transcript = [],
   audioUploaded = false,
+  isPersonalBest = false,
   onBackToDrills,
   onRetryDrill,
   onNextDrill,
@@ -90,12 +92,12 @@ export function AutopsyScorecard({
             </button>
             <div className="autopsy-bar-titles">
               <h1 className="autopsy-bar-heading">{problem.title}</h1>
-              <div className="autopsy-meta-pills mono">
+              <div className="autopsy-meta-pills">
                 <span className="tag-chip">{problem.category}</span>
                 <span
                   className={`diff-badge-xs diff-pill-${problem.difficulty.toLowerCase()}`}
                 >
-                  {problem.difficulty.toUpperCase()}
+                  {problem.difficulty}
                 </span>
                 <span className="meta-inline">{formatDuration(durationSec)}</span>
                 <span className="meta-inline">
@@ -131,7 +133,7 @@ export function AutopsyScorecard({
         {/* Left Sticky Column (~36%) */}
         <aside className="autopsy-left-col">
           <section className="vocl-card score-hero-card">
-            <span className="section-label mono">AUTOPSY VERDICT</span>
+            <span className="section-label">AUTOPSY VERDICT</span>
 
             <div className="svg-ring-wrap">
               <svg
@@ -166,25 +168,30 @@ export function AutopsyScorecard({
               </div>
             </div>
 
-            <div className={`verdict-badge mono ${toneClass}`}>{verdict}</div>
+            <div className="verdict-row">
+              <div className={`verdict-badge ${toneClass}`}>{verdict}</div>
+              {isPersonalBest && (
+                <span className="personal-best-pill">New Personal Best</span>
+              )}
+            </div>
 
             <p className="autopsy-summary-copy">{scorecard.summary}</p>
 
             <div className="hero-mini-metrics">
               <div className="hero-mini-cell">
-                <span className="metric-label mono">DURATION</span>
-                <span className="hero-mini-val mono">
+                <span className="metric-label">DURATION</span>
+                <span className="hero-mini-val">
                   {formatDuration(durationSec)}
                 </span>
               </div>
               <div className="hero-mini-cell">
-                <span className="metric-label mono">HINTS</span>
-                <span className="hero-mini-val mono">{scorecard.hintsUsed}</span>
+                <span className="metric-label">HINTS</span>
+                <span className="hero-mini-val">{scorecard.hintsUsed}</span>
               </div>
               <div className="hero-mini-cell">
-                <span className="metric-label mono">RECORDING</span>
+                <span className="metric-label">RECORDING</span>
                 <span
-                  className={`hero-mini-val mono ${
+                  className={`hero-mini-val ${
                     audioUploaded ? 'tone-good' : 'muted-val'
                   }`}
                 >
@@ -199,14 +206,14 @@ export function AutopsyScorecard({
         <main className="autopsy-right-col">
           {/* Complexity Diff Card */}
           <section className="vocl-card">
-            <h2 className="card-heading mono">COMPLEXITY DIFF</h2>
+            <h2 className="card-heading">COMPLEXITY DIFF</h2>
             <div className="complexity-diff-grid">
               <div className="diff-pane">
-                <span className="diff-pane-label mono">YOUR COMPLEXITY</span>
+                <span className="diff-pane-label">YOUR COMPLEXITY</span>
                 <p className="diff-pane-val mono">{scorecard.userComplexity}</p>
               </div>
               <div className="diff-pane diff-pane-optimal">
-                <span className="diff-pane-label mono">OPTIMAL TARGET</span>
+                <span className="diff-pane-label">OPTIMAL TARGET</span>
                 <p className="diff-pane-val mono">
                   {scorecard.optimalComplexity}
                 </p>
@@ -216,7 +223,7 @@ export function AutopsyScorecard({
 
           {/* Missed Edge Cases Card */}
           <section className="vocl-card">
-            <h2 className="card-heading mono">MISSED EDGE CASES</h2>
+            <h2 className="card-heading">MISSED EDGE CASES</h2>
             {scorecard.missedEdgeCases.length === 0 ? (
               <p className="clean-pass">All key edge cases covered cleanly.</p>
             ) : (
@@ -232,7 +239,7 @@ export function AutopsyScorecard({
 
           {/* Logic Issues & Gaps Card */}
           <section className="vocl-card">
-            <h2 className="card-heading mono">LOGIC ISSUES &amp; GAPS</h2>
+            <h2 className="card-heading">LOGIC ISSUES &amp; GAPS</h2>
             {scorecard.logicIssues.length === 0 ? (
               <p className="clean-pass">No major logical flaws detected.</p>
             ) : (
@@ -251,7 +258,7 @@ export function AutopsyScorecard({
 
           {/* Communication & Delivery Card */}
           <section className="vocl-card">
-            <h2 className="card-heading mono">COMMUNICATION &amp; DELIVERY</h2>
+            <h2 className="card-heading">COMMUNICATION &amp; DELIVERY</h2>
             <p className="feedback-copy">{scorecard.communicationFeedback}</p>
           </section>
 
@@ -263,7 +270,7 @@ export function AutopsyScorecard({
               onClick={() => setTranscriptOpen((prev) => !prev)}
               aria-expanded={transcriptOpen}
             >
-              <span className="card-heading mono">
+              <span className="card-heading">
                 REVIEW FULL TRANSCRIPT ({transcript.length} TURN
                 {transcript.length === 1 ? '' : 'S'})
               </span>

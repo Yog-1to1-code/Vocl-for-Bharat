@@ -96,7 +96,7 @@ export function ProblemBrief({
           <ChevronLeft size={18} />
           Back to Drills
         </button>
-        <span className="brief-topbar-time mono">
+        <span className="brief-topbar-time">
           <Clock size={13} /> ~{problem.estimatedMinutes} min
         </span>
       </header>
@@ -106,15 +106,13 @@ export function ProblemBrief({
         <article className="brief-left-col">
           <div className="brief-headline-row">
             <div>
-              <span className="cat-green mono">
-                ● {problem.category.toUpperCase()}
-              </span>
+              <span className="cat-green">● {problem.category.toUpperCase()}</span>
               <h1 className="brief-title">{problem.title}</h1>
             </div>
             <span
-              className={`diff-badge mono diff-pill-${problem.difficulty.toLowerCase()}`}
+              className={`diff-badge diff-pill-${problem.difficulty.toLowerCase()}`}
             >
-              {problem.difficulty.toUpperCase()}
+              {problem.difficulty}
             </span>
           </div>
 
@@ -122,9 +120,9 @@ export function ProblemBrief({
 
           <section className="vocl-card">
             <div className="vocl-card-head">
-              <span className="section-label mono">CONSTRAINTS TO DEFEND</span>
-              <span className="time-meta mono">
-                {problem.constraints.length} ITEMS
+              <span className="section-label">CONSTRAINTS TO DEFEND</span>
+              <span className="time-meta">
+                {problem.constraints.length} items
               </span>
             </div>
             <div className="inner-code-box mono">
@@ -144,7 +142,7 @@ export function ProblemBrief({
               onClick={() => setHintsOpen((prev) => !prev)}
               aria-expanded={hintsOpen}
             >
-              <span className="section-label mono">HINTS &amp; OBJECTIVES</span>
+              <span className="section-label">HINTS &amp; OBJECTIVES</span>
               {hintsOpen ? (
                 <ChevronUp size={18} className="muted-icon" />
               ) : (
@@ -172,19 +170,19 @@ export function ProblemBrief({
         {/* Right Sticky Column (40%): Specs, Mic Ready, Start CTA */}
         <aside className="brief-right-col">
           <div className="vocl-card brief-launch-card">
-            <span className="section-label mono">SESSION SPECS</span>
+            <span className="section-label">SESSION SPECS</span>
 
             <div className="brief-spec-stack">
               <div className="spec-row-card">
-                <span className="metric-label mono">INPUT SCALE</span>
+                <span className="metric-label">INPUT SCALE</span>
                 <span className="spec-val mono">{inputMetric}</span>
               </div>
               <div className="spec-row-card spec-row-green">
-                <span className="metric-label mono">TARGET COMPLEXITY</span>
+                <span className="metric-label">TARGET COMPLEXITY</span>
                 <span className="spec-val mono">{target}</span>
               </div>
               <div className="spec-row-card">
-                <span className="metric-label mono">SPACE / FOCUS</span>
+                <span className="metric-label">SPACE / FOCUS</span>
                 <span className="spec-val mono">{space}</span>
               </div>
             </div>

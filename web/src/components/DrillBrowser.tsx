@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ChevronRight, Flame, Search } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, ChevronRight, Flame, Search } from 'lucide-react';
 import type { Problem, ProblemCategory, ProblemDifficulty } from '../types';
 
 interface DrillBrowserProps {
@@ -7,6 +7,7 @@ interface DrillBrowserProps {
   loading: boolean;
   streakDays: number;
   completedToday: boolean;
+  bestScores: Record<string, number>;
   onSelectProblem: (problem: Problem) => void;
 }
 
@@ -25,20 +26,74 @@ const DIFFICULTIES: Array<'All' | ProblemDifficulty> = [
   'Hard',
 ];
 
+// Balanced flagship mix surfaced at the top of the default "All" view
+const FEATURED_IDS: readonly string[] = [
+  'dsa-longest-palindromic-substring',
+  'sd-upi-payment-ledger',
+  'sd-irctc-tatkal-queue',
+  'dsa-lru-cache',
+  'devops-postgres-99-cpu',
+];
+
 export function DrillBrowser({
   problems,
   loading,
   streakDays,
   completedToday,
+  bestScores,
   onSelectProblem,
 }: DrillBrowserProps) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'All' | ProblemCategory>('All');
   const [difficulty, setDifficulty] = useState<'All' | ProblemDifficulty>('All');
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Desktop keyboard shortcuts: `/` focuses search, `Esc` clears & blurs
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInputFocused =
+        target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
+
+      if (e.key === '/' && !isInputFocused && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === 'Escape' && isInputFocused) {
+        setQuery('');
+        searchInputRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const orderedProblems = useMemo(() => {
+    const rank = new Map<string, number>(
+      FEATURED_IDS.map((id, idx) => [id, idx])
+    );
+    return [...problems].sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id)! : 999;
+      const rb = rank.has(b.id) ? rank.get(b.id)! : 999;
+      return ra - rb;
+    });
+  }, [problems]);
+
+  const upNextProblem = useMemo(() => {
+    if (!orderedProblems.length) return null;
+    return (
+      orderedProblems.find((p) => bestScores[p.id] === undefined) ??
+      orderedProblems[0]
+    );
+  }, [orderedProblems, bestScores]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return problems.filter((p) => {
+    const base =
+      category === 'All' && difficulty === 'All' && !q
+        ? orderedProblems
+        : problems;
+
+    return base.filter((p) => {
       if (category !== 'All' && p.category !== category) return false;
       if (difficulty !== 'All' && p.difficulty !== difficulty) return false;
       if (!q) return true;
@@ -48,7 +103,7 @@ export function DrillBrowser({
         p.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [problems, query, category, difficulty]);
+  }, [orderedProblems, problems, query, category, difficulty]);
 
   return (
     <div className="workspace-container drills-workspace">
@@ -71,11 +126,35 @@ export function DrillBrowser({
           }
         >
           <Flame size={15} className="streak-flame" />
-          <span className="streak-count">
+          <span>
             {streakDays} {streakDays === 1 ? 'day' : 'days'} streak
           </span>
         </div>
       </header>
+
+      {/* Quiet Single-Row Up Next Spotlight */}
+      {!loading && upNextProblem && (
+        <section className="upnext-card" aria-label="Recommended next drill">
+          <div className="upnext-left">
+            <span className="upnext-eyebrow">UP NEXT</span>
+            <div className="upnext-title-row">
+              <strong className="upnext-title">{upNextProblem.title}</strong>
+              <span className="upnext-meta">
+                {upNextProblem.category} · {upNextProblem.difficulty} ·{' '}
+                {upNextProblem.estimatedMinutes}m
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="white-pill-btn"
+            onClick={() => onSelectProblem(upNextProblem)}
+          >
+            Start
+            <ArrowRight size={15} />
+          </button>
+        </section>
+      )}
 
       {/* Clean Filter Bar */}
       <section className="drills-toolbar" aria-label="Filter drills">
@@ -83,12 +162,14 @@ export function DrillBrowser({
           <div className="search-box toolbar-search">
             <Search size={16} className="search-icon" />
             <input
+              ref={searchInputRef}
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search drills, topics, or tags…"
               aria-label="Search interview drills"
             />
+            {!query && <kbd className="search-kbd">/</kbd>}
           </div>
 
           <div className="difficulty-segmented" aria-label="Difficulty filter">
@@ -132,41 +213,47 @@ export function DrillBrowser({
         </div>
       ) : (
         <main className="focused-drill-list" aria-label="Available drills">
-          {filtered.map((problem) => (
-            <button
-              key={problem.id}
-              type="button"
-              className="focused-drill-row"
-              onClick={() => onSelectProblem(problem)}
-            >
-              <div className="focused-row-left">
-                <span className="focused-row-title">{problem.title}</span>
-                <div className="focused-row-meta">
-                  <span className="focused-row-cat">{problem.category}</span>
-                  {problem.tags.slice(0, 2).map((tag) => (
-                    <span key={tag} className="focused-row-tag">
-                      · {tag}
-                    </span>
-                  ))}
+          {filtered.map((problem) => {
+            const best = bestScores[problem.id];
+            return (
+              <button
+                key={problem.id}
+                type="button"
+                className="focused-drill-row"
+                onClick={() => onSelectProblem(problem)}
+              >
+                <div className="focused-row-left">
+                  <span className="focused-row-title">{problem.title}</span>
+                  <div className="focused-row-meta">
+                    <span className="focused-row-cat">{problem.category}</span>
+                    {problem.tags.slice(0, 2).map((tag) => (
+                      <span key={tag} className="focused-row-tag">
+                        · {tag}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              <div className="focused-row-right">
-                <span
-                  className={`focused-diff-label diff-text-${problem.difficulty.toLowerCase()}`}
-                >
+                <div className="focused-row-right">
+                  {best !== undefined && (
+                    <span className="best-score-pill mono">{best}/10</span>
+                  )}
                   <span
-                    className={`focused-diff-dot dot-${problem.difficulty.toLowerCase()}`}
-                  />
-                  {problem.difficulty}
-                </span>
-                <span className="focused-row-time">
-                  {problem.estimatedMinutes}m
-                </span>
-                <ChevronRight size={17} className="focused-row-chevron" />
-              </div>
-            </button>
-          ))}
+                    className={`focused-diff-label diff-text-${problem.difficulty.toLowerCase()}`}
+                  >
+                    <span
+                      className={`focused-diff-dot dot-${problem.difficulty.toLowerCase()}`}
+                    />
+                    {problem.difficulty}
+                  </span>
+                  <span className="focused-row-time">
+                    {problem.estimatedMinutes}m
+                  </span>
+                  <ChevronRight size={17} className="focused-row-chevron" />
+                </div>
+              </button>
+            );
+          })}
         </main>
       )}
     </div>

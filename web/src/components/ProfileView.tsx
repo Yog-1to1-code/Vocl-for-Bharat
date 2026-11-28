@@ -87,25 +87,25 @@ export function ProfileView({
         <div className="profile-col">
           <section className="kpi-grid">
             <div className="kpi-card">
-              <span className="metric-label mono">DRILLS</span>
-              <span className="kpi-value mono">{stats.count}</span>
+              <span className="section-label">DRILLS</span>
+              <span className="kpi-value">{stats.count}</span>
             </div>
             <div className="kpi-card kpi-card-green">
-              <span className="metric-label mono">AVG SCORE</span>
-              <span className="kpi-value mono">
+              <span className="section-label">AVG SCORE</span>
+              <span className="kpi-value">
                 {stats.count > 0 ? `${stats.avgScore}/10` : '—'}
               </span>
             </div>
             <div className="kpi-card">
-              <span className="metric-label mono">PRACTICE</span>
-              <span className="kpi-value mono">{stats.totalMin}m</span>
+              <span className="section-label">PRACTICE</span>
+              <span className="kpi-value">{stats.totalMin}m</span>
             </div>
           </section>
 
           <section className="vocl-card">
             <div className="vocl-card-head">
-              <span className="section-label mono">CATEGORY BREAKDOWN</span>
-              <span className="cat-green mono">{stats.count} TOTAL</span>
+              <span className="section-label">CATEGORY BREAKDOWN</span>
+              <span className="cat-green">{stats.count} total</span>
             </div>
 
             <div className="breakdown-list">
@@ -113,7 +113,7 @@ export function ProfileView({
                 <div key={item.category} className="breakdown-row">
                   <div className="breakdown-meta">
                     <span>{item.category}</span>
-                    <span className="mono breakdown-num">
+                    <span className="breakdown-num">
                       {item.count} drill{item.count === 1 ? '' : 's'}
                       {item.count > 0 ? ` · ${item.avg}/10` : ''}
                     </span>
@@ -134,11 +134,11 @@ export function ProfileView({
         <div className="profile-col">
           <section className="vocl-card">
             <div className="vocl-card-head">
-              <span className="section-label mono">JUDGE ACCESS CODE</span>
+              <span className="section-label">JUDGE ACCESS CODE</span>
               {judgeCode ? (
-                <span className="cat-green mono">● ACTIVE</span>
+                <span className="cat-green">● Active</span>
               ) : (
-                <span className="time-meta mono">OPTIONAL</span>
+                <span className="time-meta">Optional</span>
               )}
             </div>
 
@@ -174,7 +174,7 @@ export function ProfileView({
 
           <section className="vocl-card">
             <div className="vocl-card-head">
-              <span className="section-label mono">LOCAL DATA</span>
+              <span className="section-label">LOCAL DATA</span>
             </div>
             <p className="profile-helper">
               Completed Autopsy Scorecards and transcripts are cached locally in

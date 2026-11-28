@@ -1,4 +1,4 @@
-import { Award, ChevronRight, Clock } from 'lucide-react';
+import { ChevronRight, Clock } from 'lucide-react';
 import type { SavedSessionRecord } from '../lib/storage';
 
 interface GradesViewProps {
@@ -32,6 +32,12 @@ function scoreColorClass(score: number): string {
   return 'tone-bad';
 }
 
+function barFillClass(score: number): string {
+  if (score >= 7) return 'bar-good';
+  if (score >= 4) return 'bar-warn';
+  return 'bar-bad';
+}
+
 export function GradesView({
   sessions,
   onOpenSession,
@@ -51,16 +57,18 @@ export function GradesView({
       (sessions.reduce((acc, s) => acc + s.durationSec, 0) / 60) * 10
     ) / 10;
 
+  // Chronological last 10 sessions for the minimal score trend sparkline
+  const trendSessions = [...sessions].slice(0, 10).reverse();
+
   return (
     <div className="workspace-container">
       <header className="view-hero-header">
         <div>
-          <h1 className="view-title">Your grades</h1>
+          <h1 className="view-title">Grades</h1>
           <p className="view-subtitle">Less guessing. More evidence.</p>
         </div>
-        <span className="pill-badge mono">
-          <Award size={13} />
-          {sessions.length} GRADED
+        <span className="pill-badge">
+          {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
         </span>
       </header>
 
@@ -83,23 +91,66 @@ export function GradesView({
         <>
           <section className="kpi-grid">
             <div className="kpi-card">
-              <span className="metric-label mono">TOTAL DRILLS</span>
-              <span className="kpi-value mono">{sessions.length}</span>
+              <span className="section-label">TOTAL DRILLS</span>
+              <span className="kpi-value">{sessions.length}</span>
             </div>
             <div className="kpi-card kpi-card-green">
-              <span className="metric-label mono">AVERAGE SCORE</span>
-              <span className={`kpi-value mono ${scoreColorClass(avgScore)}`}>
+              <span className="section-label">AVERAGE SCORE</span>
+              <span className={`kpi-value ${scoreColorClass(avgScore)}`}>
                 {avgScore}/10
               </span>
             </div>
             <div className="kpi-card">
-              <span className="metric-label mono">PRACTICE TIME</span>
-              <span className="kpi-value mono">{totalMin} min</span>
+              <span className="section-label">PRACTICE TIME</span>
+              <span className="kpi-value">{totalMin} min</span>
             </div>
           </section>
 
+          {trendSessions.length >= 2 && (
+            <section className="vocl-card trend-card" aria-label="Score trend">
+              <div className="vocl-card-head">
+                <span className="section-label">RECENT SCORE TREND</span>
+                <span className="time-meta">
+                  Last {trendSessions.length} sessions
+                </span>
+              </div>
+              <div className="trend-bars">
+                {trendSessions.map((item) => {
+                  const pct = Math.max(
+                    12,
+                    Math.round((item.scorecard.overallScore / 10) * 100)
+                  );
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="trend-col"
+                      onClick={() => onOpenSession(item)}
+                      title={`${item.problem.title} — ${item.scorecard.overallScore}/10`}
+                    >
+                      <span className="trend-score mono">
+                        {item.scorecard.overallScore}
+                      </span>
+                      <div className="trend-bar-track">
+                        <div
+                          className={`trend-bar-fill ${barFillClass(
+                            item.scorecard.overallScore
+                          )}`}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="trend-label">
+                        {item.problem.title.split(' ')[0]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           <section className="grades-table-card">
-            <div className="grades-table-header mono">
+            <div className="grades-table-header">
               <span>DRILL</span>
               <span>COMPLEXITY</span>
               <span>DURATION</span>
@@ -118,7 +169,7 @@ export function GradesView({
                   <span className="drill-title">{record.problem.title}</span>
                   <div className="drill-meta-strip">
                     <span className="tag-chip">{record.problem.category}</span>
-                    <span className="sub-tag mono">
+                    <span className="sub-tag">
                       {formatDate(record.completedAt)}
                     </span>
                   </div>
@@ -131,7 +182,7 @@ export function GradesView({
                   </span>
                 </div>
 
-                <div className="grades-col-duration mono">
+                <div className="grades-col-duration">
                   <Clock size={12} /> {formatDuration(record.durationSec)}
                 </div>
 
@@ -145,7 +196,10 @@ export function GradesView({
                   </span>
                 </div>
 
-                <ChevronRight size={17} className="muted-icon grades-col-arrow" />
+                <ChevronRight
+                  size={17}
+                  className="muted-icon grades-col-arrow"
+                />
               </button>
             ))}
           </section>
