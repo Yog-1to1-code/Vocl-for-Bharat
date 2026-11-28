@@ -30,6 +30,70 @@
     ]
   },
   {
+    "id": "sd-upi-payment-ledger",
+    "title": "UPI Real-Time Payment Ledger",
+    "category": "System Design",
+    "difficulty": "Hard",
+    "estimatedMinutes": 15,
+    "tags": [
+      "Fintech",
+      "Idempotency",
+      "Distributed Transactions",
+      "India Scale"
+    ],
+    "prompt": "Design a real-time UPI payment processing and double-entry ledger service handling 50,000 transactions per second across Indian banks with strict zero-double-charge guarantees, even when mobile networks drop mid-request.",
+    "constraints": [
+      "50,000 TPS peak, p99 end-to-end latency < 2 seconds",
+      "Zero lost money and zero double debits (exact-once financial effect)",
+      "Handles flaky 4G mobile retries and bank timeout callbacks",
+      "Full auditability for NPCI reconciliation"
+    ],
+    "optimalComplexity": "Idempotency keys + Double-entry append-only ledger + Saga/State Machine + Async Reconciliation",
+    "expectedEdgeCases": [
+      "Client retries same payment after network timeout while first request succeeded",
+      "Issuer bank debits user but beneficiary bank times out (pending/deemed approved state)",
+      "Hot merchant account (e.g. IRCTC/Zomato) causing row-lock contention",
+      "Duplicate webhook/callback from NPCI switch"
+    ],
+    "socraticHints": [
+      "Suppose the user's phone loses signal right after tapping Pay and the app retries automatically. How do you guarantee we don't debit them twice?",
+      "Instead of mutating a single balance column in place, how do banks model transfers so every rupee is auditable and reconcilable?",
+      "Use client-generated idempotency keys, an append-only double-entry ledger with a state machine (INITIATED -> DEBITED -> CREDITED/REVERSED), outbox pattern for async bank calls, and sub-account sharding or batched settlements for hot merchants."
+    ]
+  },
+  {
+    "id": "sd-irctc-tatkal-queue",
+    "title": "IRCTC Tatkal Ticket Booking Queue",
+    "category": "System Design",
+    "difficulty": "Hard",
+    "estimatedMinutes": 15,
+    "tags": [
+      "High Concurrency",
+      "Inventory Locking",
+      "Virtual Waiting Room",
+      "India Scale"
+    ],
+    "prompt": "Design a Tatkal train ticket booking system where 2 million users hit the site simultaneously at 10:00 AM sharp for 50,000 seats. Prevent double-booking of seats, protect the database from meltdowns, and handle abandoned payment flows.",
+    "constraints": [
+      "2M concurrent users at 10:00 AM spike, 50K available seats",
+      "Zero double-allocated seats",
+      "Seat hold expires cleanly in 5 minutes if payment fails or user drops off",
+      "Fairness and bot/throttling protection"
+    ],
+    "optimalComplexity": "Edge Virtual Waiting Room + Redis Seat Hold TTL / Optimistic Locking + Partitioned Inventory DB",
+    "expectedEdgeCases": [
+      "User holds a seat, closes browser before paying — seat must return to pool",
+      "Payment gateway webhook arrives at minute 5:02 right after hold expired",
+      "Single popular train (e.g. Rajdhani Express) becoming a hot partition",
+      "Retry storms when users furiously refresh at 10:00:01 AM"
+    ],
+    "socraticHints": [
+      "If 2 million requests hit your primary SQL database at 10:00 AM, it will crash immediately. How do you shed or smooth load at the edge before touching inventory?",
+      "Once a user gets into booking, how do you temporarily reserve a seat while they complete UPI/card payment without holding an open DB transaction for 5 minutes?",
+      "Combine a CDN/edge virtual waiting room token, per-train partitioned inventory, a short-lived seat reservation state with expires_at (or Redis Lua/Redlock + DB unique constraint), and a reconciler that refunds late payments if the hold already expired."
+    ]
+  },
+  {
     "id": "dsa-lru-cache",
     "title": "Design LRU Cache",
     "category": "DSA",
@@ -57,6 +121,161 @@
       "A HashMap gives O(1) lookup, but it does not track recency order. What auxiliary structure lets you move an arbitrary element to the front in O(1)?",
       "If you use a doubly linked list alongside the HashMap, what should the HashMap store as its value so you never have to traverse the list?",
       "Store key -> Node pointers in the HashMap, use dummy head and tail sentinel nodes to avoid null checks, and store the key inside each Node so eviction can remove it from the map in O(1)."
+    ]
+  },
+  {
+    "id": "devops-postgres-99-cpu",
+    "title": "Postgres Primary Hitting 99% CPU",
+    "category": "DevOps",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": [
+      "PostgreSQL",
+      "Incident Response",
+      "Query Tuning",
+      "Connection Pooling"
+    ],
+    "prompt": "Production alert: Your primary PostgreSQL database just spiked to 99% CPU and API latency jumped from 40ms to 8 seconds after a routine afternoon deploy. Walk me through your live triage, mitigation, and root-cause steps.",
+    "constraints": [
+      "Primary DB serves live checkout traffic — avoid full downtime if possible",
+      "Must identify offending queries within 2 minutes",
+      "Separate immediate mitigation from long-term fix"
+    ],
+    "optimalComplexity": "Inspect pg_stat_activity & pg_stat_statements -> Mitigate (kill runaway/rollback/pooler) -> EXPLAIN ANALYZE & CONCURRENTLY index",
+    "expectedEdgeCases": [
+      "Running CREATE INDEX without CONCURRENTLY locks writes in production",
+      "Connection storm (hundreds of active connections thrashing CPU context switches)",
+      "Stale table statistics causing planner to switch from Index Scan to Seq Scan",
+      "Long-running idle-in-transaction holding locks and preventing autovacuum"
+    ],
+    "socraticHints": [
+      "Before changing any config or scaling up hardware, which two Postgres system views tell you what is burning CPU right now?",
+      "Suppose you find a newly deployed query doing a sequential scan on a 50M-row table. What happens if you run a standard CREATE INDEX right now?",
+      "Check pg_stat_activity and pg_stat_statements, terminate runaway queries or roll back the bad deploy / route reads to replicas, verify PgBouncer pooling, and add the missing index using CREATE INDEX CONCURRENTLY."
+    ]
+  },
+  {
+    "id": "cs-dbms-acid-isolation",
+    "title": "DBMS ACID & Isolation Levels",
+    "category": "CS Fundamentals",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": [
+      "Databases",
+      "Transactions",
+      "MVCC",
+      "Concurrency"
+    ],
+    "prompt": "Explain the four SQL transaction isolation levels, the anomalies each one prevents (dirty read, non-repeatable read, phantom read), and how MVCC lets readers avoid blocking writers in Postgres or InnoDB.",
+    "constraints": [
+      "Cover Read Uncommitted, Read Committed, Repeatable Read, Serializable",
+      "Explain MVCC snapshots accurately",
+      "Address write skew under Snapshot Isolation"
+    ],
+    "optimalComplexity": "Isolation hierarchy + MVCC row versioning + SELECT FOR UPDATE / Serializable SSI for write skew",
+    "expectedEdgeCases": [
+      "Write skew anomaly (e.g. two on-call doctors both going off-call simultaneously under Snapshot Isolation)",
+      "Lost update problem under Read Committed without row locking",
+      "Difference between MySQL InnoDB gap locks vs Postgres SSI for phantoms",
+      "MVCC dead tuples requiring VACUUM in PostgreSQL"
+    ],
+    "socraticHints": [
+      "What is the difference between a non-repeatable read and a phantom read?",
+      "If two transactions read the same row concurrently and one updates it, how does Postgres allow the reader to see the old consistent value without waiting for a read lock?",
+      "MVCC keeps multiple row versions tagged with transaction IDs so readers read a consistent snapshot. However, Snapshot Isolation still allows write skew, which requires SELECT FOR UPDATE or Serializable isolation."
+    ]
+  },
+  {
+    "id": "sd-swiggy-zomato-rider-tracking",
+    "title": "Swiggy / Zomato Live Rider Tracking",
+    "category": "System Design",
+    "difficulty": "Medium",
+    "estimatedMinutes": 14,
+    "tags": [
+      "Geospatial",
+      "WebSockets",
+      "High Write Throughput",
+      "India Scale"
+    ],
+    "prompt": "Design the live delivery partner location ingestion and customer map tracking system for a food delivery platform with 500,000 active riders sending GPS pings every 4 seconds and millions of customers watching live ETAs.",
+    "constraints": [
+      "500K active riders -> ~125K GPS writes/sec",
+      "End-to-end location update latency < 2 seconds to customer app",
+      "Battery and mobile data efficiency on budget Android phones",
+      "Must support nearby-rider matching for order dispatch"
+    ],
+    "optimalComplexity": "Geohash/H3 in-memory Redis Geo/Spatial index + Kafka stream + WebSocket/SSE fanout",
+    "expectedEdgeCases": [
+      "GPS jitter or tunnel dropouts causing rider icon to jump across roads",
+      "Rider app switches from 4G to 3G or goes offline mid-delivery",
+      "High-density metro areas (e.g. Bengaluru Koramangala) causing hot geospatial cells",
+      "Storing every raw GPS ping in primary RDBMS vs TTL in memory + cold object storage"
+    ],
+    "socraticHints": [
+      "125,000 writes per second will crush a standard relational database. Do you need strong ACID durability for a GPS ping that becomes stale in 4 seconds?",
+      "How do you efficiently query all available riders within 3 km of a restaurant without scanning all 500,000 riders?",
+      "Ingest pings over lightweight UDP/gRPC/HTTP2 into a location service that updates an in-memory Geospatial index (H3/Geohash/Redis GEO) with short TTL, pushes updates to subscribed customers via WebSockets/SSE, and asynchronously archives batches to Kafka/S3 for analytics."
+    ]
+  },
+  {
+    "id": "devops-redis-cache-stampede",
+    "title": "Redis Cache Stampede (Thundering Herd)",
+    "category": "DevOps",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": [
+      "Redis",
+      "Caching",
+      "Reliability",
+      "Backend"
+    ],
+    "prompt": "Every hour on the dot, your e-commerce homepage API latency spikes and your database gets hammered for 30 seconds right when a popular hot key expires in Redis. Explain why this happens and how to eliminate it.",
+    "constraints": [
+      "10,000 concurrent requests hit the same hot catalog key",
+      "DB query to recompute the key takes 1.5 seconds",
+      "Zero stale-forever data; must refresh cleanly"
+    ],
+    "optimalComplexity": "Request Coalescing (Singleflight/Mutex) + TTL Jitter + Probabilistic Early Refresh / Stale-While-Revalidate",
+    "expectedEdgeCases": [
+      "Lock holder crashes mid-recompute (must set a short TTL on the mutex lock)",
+      "Thousands of unrelated keys expiring at the exact same timestamp (synchronized TTLs)",
+      "Cache penetration for non-existent IDs (cache negative/null markers briefly)",
+      "Redis node failover wiping warm cache simultaneously (cold-start amplification)"
+    ],
+    "socraticHints": [
+      "If 5,000 requests miss Redis in the same 100 milliseconds while the first DB query is still running, what do all 5,000 app threads do?",
+      "How can you ensure only ONE worker recomputes the value from the database while the other 4,999 either wait briefly or serve slightly stale data?",
+      "Use singleflight/distributed mutex locking with a short lease TTL, add random jitter to TTLs so keys don't expire together, and serve stale-while-revalidate or trigger background refresh before hard expiry."
+    ]
+  },
+  {
+    "id": "cs-os-deadlocks",
+    "title": "OS Deadlocks: Conditions & Prevention",
+    "category": "CS Fundamentals",
+    "difficulty": "Easy",
+    "estimatedMinutes": 8,
+    "tags": [
+      "Operating Systems",
+      "Concurrency",
+      "Deadlock"
+    ],
+    "prompt": "Explain the four Coffman conditions required for a deadlock to occur, give a concrete real-world example of two threads deadlocking, and explain the most practical way engineers prevent deadlocks in production code.",
+    "constraints": [
+      "Cover all 4 necessary conditions clearly",
+      "Contrast prevention vs avoidance vs detection",
+      "Give a practical production lock-ordering solution"
+    ],
+    "optimalComplexity": "Mutual Exclusion, Hold & Wait, No Preemption, Circular Wait -> Break Circular Wait via strict global lock ordering",
+    "expectedEdgeCases": [
+      "Livelock vs Deadlock vs Starvation distinction",
+      "Banker's Algorithm is rarely used in general OSes because max resource needs aren't known upfront",
+      "Database deadlocks handled via wait-for graph detection + victim transaction abort",
+      "Try-lock with timeout + backoff as an alternative when ordering isn't possible"
+    ],
+    "socraticHints": [
+      "If Thread 1 locks Account A then requests Account B, while Thread 2 locks Account B then requests Account A, which of the four conditions is causing the cycle?",
+      "Of the four Coffman conditions, which one is usually the easiest and cleanest to break in application code without hurting concurrency?",
+      "Break Circular Wait by enforcing a strict global lock acquisition order (e.g. always lock lower account_id first), or use tryLock with timeout and jittered retry."
     ]
   },
   {
@@ -427,102 +646,6 @@
     ]
   },
   {
-    "id": "sd-upi-payment-ledger",
-    "title": "UPI Real-Time Payment Ledger",
-    "category": "System Design",
-    "difficulty": "Hard",
-    "estimatedMinutes": 15,
-    "tags": [
-      "Fintech",
-      "Idempotency",
-      "Distributed Transactions",
-      "India Scale"
-    ],
-    "prompt": "Design a real-time UPI payment processing and double-entry ledger service handling 50,000 transactions per second across Indian banks with strict zero-double-charge guarantees, even when mobile networks drop mid-request.",
-    "constraints": [
-      "50,000 TPS peak, p99 end-to-end latency < 2 seconds",
-      "Zero lost money and zero double debits (exact-once financial effect)",
-      "Handles flaky 4G mobile retries and bank timeout callbacks",
-      "Full auditability for NPCI reconciliation"
-    ],
-    "optimalComplexity": "Idempotency keys + Double-entry append-only ledger + Saga/State Machine + Async Reconciliation",
-    "expectedEdgeCases": [
-      "Client retries same payment after network timeout while first request succeeded",
-      "Issuer bank debits user but beneficiary bank times out (pending/deemed approved state)",
-      "Hot merchant account (e.g. IRCTC/Zomato) causing row-lock contention",
-      "Duplicate webhook/callback from NPCI switch"
-    ],
-    "socraticHints": [
-      "Suppose the user's phone loses signal right after tapping Pay and the app retries automatically. How do you guarantee we don't debit them twice?",
-      "Instead of mutating a single balance column in place, how do banks model transfers so every rupee is auditable and reconcilable?",
-      "Use client-generated idempotency keys, an append-only double-entry ledger with a state machine (INITIATED -> DEBITED -> CREDITED/REVERSED), outbox pattern for async bank calls, and sub-account sharding or batched settlements for hot merchants."
-    ]
-  },
-  {
-    "id": "sd-irctc-tatkal-queue",
-    "title": "IRCTC Tatkal Ticket Booking Queue",
-    "category": "System Design",
-    "difficulty": "Hard",
-    "estimatedMinutes": 15,
-    "tags": [
-      "High Concurrency",
-      "Inventory Locking",
-      "Virtual Waiting Room",
-      "India Scale"
-    ],
-    "prompt": "Design a Tatkal train ticket booking system where 2 million users hit the site simultaneously at 10:00 AM sharp for 50,000 seats. Prevent double-booking of seats, protect the database from meltdowns, and handle abandoned payment flows.",
-    "constraints": [
-      "2M concurrent users at 10:00 AM spike, 50K available seats",
-      "Zero double-allocated seats",
-      "Seat hold expires cleanly in 5 minutes if payment fails or user drops off",
-      "Fairness and bot/throttling protection"
-    ],
-    "optimalComplexity": "Edge Virtual Waiting Room + Redis Seat Hold TTL / Optimistic Locking + Partitioned Inventory DB",
-    "expectedEdgeCases": [
-      "User holds a seat, closes browser before paying — seat must return to pool",
-      "Payment gateway webhook arrives at minute 5:02 right after hold expired",
-      "Single popular train (e.g. Rajdhani Express) becoming a hot partition",
-      "Retry storms when users furiously refresh at 10:00:01 AM"
-    ],
-    "socraticHints": [
-      "If 2 million requests hit your primary SQL database at 10:00 AM, it will crash immediately. How do you shed or smooth load at the edge before touching inventory?",
-      "Once a user gets into booking, how do you temporarily reserve a seat while they complete UPI/card payment without holding an open DB transaction for 5 minutes?",
-      "Combine a CDN/edge virtual waiting room token, per-train partitioned inventory, a short-lived seat reservation state with expires_at (or Redis Lua/Redlock + DB unique constraint), and a reconciler that refunds late payments if the hold already expired."
-    ]
-  },
-  {
-    "id": "sd-swiggy-zomato-rider-tracking",
-    "title": "Swiggy / Zomato Live Rider Tracking",
-    "category": "System Design",
-    "difficulty": "Medium",
-    "estimatedMinutes": 14,
-    "tags": [
-      "Geospatial",
-      "WebSockets",
-      "High Write Throughput",
-      "India Scale"
-    ],
-    "prompt": "Design the live delivery partner location ingestion and customer map tracking system for a food delivery platform with 500,000 active riders sending GPS pings every 4 seconds and millions of customers watching live ETAs.",
-    "constraints": [
-      "500K active riders -> ~125K GPS writes/sec",
-      "End-to-end location update latency < 2 seconds to customer app",
-      "Battery and mobile data efficiency on budget Android phones",
-      "Must support nearby-rider matching for order dispatch"
-    ],
-    "optimalComplexity": "Geohash/H3 in-memory Redis Geo/Spatial index + Kafka stream + WebSocket/SSE fanout",
-    "expectedEdgeCases": [
-      "GPS jitter or tunnel dropouts causing rider icon to jump across roads",
-      "Rider app switches from 4G to 3G or goes offline mid-delivery",
-      "High-density metro areas (e.g. Bengaluru Koramangala) causing hot geospatial cells",
-      "Storing every raw GPS ping in primary RDBMS vs TTL in memory + cold object storage"
-    ],
-    "socraticHints": [
-      "125,000 writes per second will crush a standard relational database. Do you need strong ACID durability for a GPS ping that becomes stale in 4 seconds?",
-      "How do you efficiently query all available riders within 3 km of a restaurant without scanning all 500,000 riders?",
-      "Ingest pings over lightweight UDP/gRPC/HTTP2 into a location service that updates an in-memory Geospatial index (H3/Geohash/Redis GEO) with short TTL, pushes updates to subscribed customers via WebSockets/SSE, and asynchronously archives batches to Kafka/S3 for analytics."
-    ]
-  },
-  {
     "id": "sd-global-url-shortener",
     "title": "Global URL Shortener",
     "category": "System Design",
@@ -619,37 +742,6 @@
     ]
   },
   {
-    "id": "devops-postgres-99-cpu",
-    "title": "Postgres Primary Hitting 99% CPU",
-    "category": "DevOps",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "PostgreSQL",
-      "Incident Response",
-      "Query Tuning",
-      "Connection Pooling"
-    ],
-    "prompt": "Production alert: Your primary PostgreSQL database just spiked to 99% CPU and API latency jumped from 40ms to 8 seconds after a routine afternoon deploy. Walk me through your live triage, mitigation, and root-cause steps.",
-    "constraints": [
-      "Primary DB serves live checkout traffic — avoid full downtime if possible",
-      "Must identify offending queries within 2 minutes",
-      "Separate immediate mitigation from long-term fix"
-    ],
-    "optimalComplexity": "Inspect pg_stat_activity & pg_stat_statements -> Mitigate (kill runaway/rollback/pooler) -> EXPLAIN ANALYZE & CONCURRENTLY index",
-    "expectedEdgeCases": [
-      "Running CREATE INDEX without CONCURRENTLY locks writes in production",
-      "Connection storm (hundreds of active connections thrashing CPU context switches)",
-      "Stale table statistics causing planner to switch from Index Scan to Seq Scan",
-      "Long-running idle-in-transaction holding locks and preventing autovacuum"
-    ],
-    "socraticHints": [
-      "Before changing any config or scaling up hardware, which two Postgres system views tell you what is burning CPU right now?",
-      "Suppose you find a newly deployed query doing a sequential scan on a 50M-row table. What happens if you run a standard CREATE INDEX right now?",
-      "Check pg_stat_activity and pg_stat_statements, terminate runaway queries or roll back the bad deploy / route reads to replicas, verify PgBouncer pooling, and add the missing index using CREATE INDEX CONCURRENTLY."
-    ]
-  },
-  {
     "id": "devops-k8s-oom-crashloop",
     "title": "Kubernetes CrashLoopBackOff (OOMKilled)",
     "category": "DevOps",
@@ -678,37 +770,6 @@
       "When a pod restarts in CrashLoopBackOff, how do you inspect the logs and termination reason of the container that just died?",
       "Why can a Java or Node.js process get OOMKilled inside a 1GB container even though the node has 32GB of RAM?",
       "Run kubectl describe pod and kubectl logs --previous, compare container memory metrics (sawtooth vs monotonic climb), verify cgroup-aware heap flags (-XX:MaxRAMPercentage or --max-old-space-size), and capture a heap profile before tuning limits."
-    ]
-  },
-  {
-    "id": "devops-redis-cache-stampede",
-    "title": "Redis Cache Stampede (Thundering Herd)",
-    "category": "DevOps",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Redis",
-      "Caching",
-      "Reliability",
-      "Backend"
-    ],
-    "prompt": "Every hour on the dot, your e-commerce homepage API latency spikes and your database gets hammered for 30 seconds right when a popular hot key expires in Redis. Explain why this happens and how to eliminate it.",
-    "constraints": [
-      "10,000 concurrent requests hit the same hot catalog key",
-      "DB query to recompute the key takes 1.5 seconds",
-      "Zero stale-forever data; must refresh cleanly"
-    ],
-    "optimalComplexity": "Request Coalescing (Singleflight/Mutex) + TTL Jitter + Probabilistic Early Refresh / Stale-While-Revalidate",
-    "expectedEdgeCases": [
-      "Lock holder crashes mid-recompute (must set a short TTL on the mutex lock)",
-      "Thousands of unrelated keys expiring at the exact same timestamp (synchronized TTLs)",
-      "Cache penetration for non-existent IDs (cache negative/null markers briefly)",
-      "Redis node failover wiping warm cache simultaneously (cold-start amplification)"
-    ],
-    "socraticHints": [
-      "If 5,000 requests miss Redis in the same 100 milliseconds while the first DB query is still running, what do all 5,000 app threads do?",
-      "How can you ensure only ONE worker recomputes the value from the database while the other 4,999 either wait briefly or serve slightly stale data?",
-      "Use singleflight/distributed mutex locking with a short lease TTL, add random jitter to TTLs so keys don't expire together, and serve stale-while-revalidate or trigger background refresh before hard expiry."
     ]
   },
   {
@@ -805,36 +866,6 @@
     ]
   },
   {
-    "id": "cs-os-deadlocks",
-    "title": "OS Deadlocks: Conditions & Prevention",
-    "category": "CS Fundamentals",
-    "difficulty": "Easy",
-    "estimatedMinutes": 8,
-    "tags": [
-      "Operating Systems",
-      "Concurrency",
-      "Deadlock"
-    ],
-    "prompt": "Explain the four Coffman conditions required for a deadlock to occur, give a concrete real-world example of two threads deadlocking, and explain the most practical way engineers prevent deadlocks in production code.",
-    "constraints": [
-      "Cover all 4 necessary conditions clearly",
-      "Contrast prevention vs avoidance vs detection",
-      "Give a practical production lock-ordering solution"
-    ],
-    "optimalComplexity": "Mutual Exclusion, Hold & Wait, No Preemption, Circular Wait -> Break Circular Wait via strict global lock ordering",
-    "expectedEdgeCases": [
-      "Livelock vs Deadlock vs Starvation distinction",
-      "Banker's Algorithm is rarely used in general OSes because max resource needs aren't known upfront",
-      "Database deadlocks handled via wait-for graph detection + victim transaction abort",
-      "Try-lock with timeout + backoff as an alternative when ordering isn't possible"
-    ],
-    "socraticHints": [
-      "If Thread 1 locks Account A then requests Account B, while Thread 2 locks Account B then requests Account A, which of the four conditions is causing the cycle?",
-      "Of the four Coffman conditions, which one is usually the easiest and cleanest to break in application code without hurting concurrency?",
-      "Break Circular Wait by enforcing a strict global lock acquisition order (e.g. always lock lower account_id first), or use tryLock with timeout and jittered retry."
-    ]
-  },
-  {
     "id": "cs-virtual-memory-paging",
     "title": "Virtual Memory, Paging & TLB",
     "category": "CS Fundamentals",
@@ -862,37 +893,6 @@
       "If every memory instruction had to read a page table in RAM first, memory access would be 2x slower. What hardware cache avoids this?",
       "On a 64-bit system, why can't each process store a single contiguous flat array mapping every virtual page?",
       "The MMU checks the TLB first; on a miss it walks the multi-level page table (saving memory by omitting unused regions). If the page isn't in RAM, a page fault traps to the OS to load it from disk (major fault) or map an existing page (minor fault)."
-    ]
-  },
-  {
-    "id": "cs-dbms-acid-isolation",
-    "title": "DBMS ACID & Isolation Levels",
-    "category": "CS Fundamentals",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Databases",
-      "Transactions",
-      "MVCC",
-      "Concurrency"
-    ],
-    "prompt": "Explain the four SQL transaction isolation levels, the anomalies each one prevents (dirty read, non-repeatable read, phantom read), and how MVCC lets readers avoid blocking writers in Postgres or InnoDB.",
-    "constraints": [
-      "Cover Read Uncommitted, Read Committed, Repeatable Read, Serializable",
-      "Explain MVCC snapshots accurately",
-      "Address write skew under Snapshot Isolation"
-    ],
-    "optimalComplexity": "Isolation hierarchy + MVCC row versioning + SELECT FOR UPDATE / Serializable SSI for write skew",
-    "expectedEdgeCases": [
-      "Write skew anomaly (e.g. two on-call doctors both going off-call simultaneously under Snapshot Isolation)",
-      "Lost update problem under Read Committed without row locking",
-      "Difference between MySQL InnoDB gap locks vs Postgres SSI for phantoms",
-      "MVCC dead tuples requiring VACUUM in PostgreSQL"
-    ],
-    "socraticHints": [
-      "What is the difference between a non-repeatable read and a phantom read?",
-      "If two transactions read the same row concurrently and one updates it, how does Postgres allow the reader to see the old consistent value without waiting for a read lock?",
-      "MVCC keeps multiple row versions tagged with transaction IDs so readers read a consistent snapshot. However, Snapshot Isolation still allows write skew, which requires SELECT FOR UPDATE or Serializable isolation."
     ]
   },
   {
@@ -1019,37 +1019,6 @@
     ]
   },
   {
-    "id": "dsa-group-anagrams",
-    "title": "Group Anagrams",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Strings",
-      "HashMap",
-      "Arrays",
-      "Array"
-    ],
-    "prompt": "Given an array of lowercase English strings, group all strings that are anagrams of each other together. Compare sorting each word versus building a frequency signature key.",
-    "constraints": [
-      "1 <= strs.length <= 10^4",
-      "0 <= strs[i].length <= 100",
-      "Strings contain only lowercase English letters; target O(N * K) time"
-    ],
-    "optimalComplexity": "O(N * K) time, O(N * K) space (26-char frequency key)",
-    "expectedEdgeCases": [
-      "Empty strings in the input array",
-      "Single-character strings or array of size 1",
-      "Delimiter collision if concatenating counts without separators (e.g. 1,10 vs 11,0)",
-      "Strings with repeated letters"
-    ],
-    "socraticHints": [
-      "Two strings are anagrams if and only if they share what canonical representation?",
-      "Sorting each string of length K takes O(K log K). Can you build a canonical key in O(K) since the alphabet has only 26 letters?",
-      "Count the 26 letter frequencies per string and serialize with a delimiter like # into a HashMap key grouping the original strings."
-    ]
-  },
-  {
     "id": "dsa-product-of-array-except-self",
     "title": "Product of Array Except Self",
     "category": "DSA",
@@ -1108,189 +1077,6 @@
       "Put every number in a HashSet for O(1) lookups. If you expand upward from every number, why could that degrade to O(N squared)?",
       "How can you tell in O(1) time that a number x is the true start of a consecutive sequence?",
       "Only start counting upward from x when x - 1 is NOT in the HashSet. Iterate over the deduplicated set so every element participates in at most one forward scan."
-    ]
-  },
-  {
-    "id": "dsa-top-k-frequent-elements",
-    "title": "Top K Frequent Elements",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Arrays",
-      "HashMap",
-      "Bucket Sort",
-      "Heap"
-    ],
-    "prompt": "Given an integer array nums and an integer k, return the k most frequent elements in any order. Compare a size-k min-heap against bucket sort to hit strict O(N) time.",
-    "constraints": [
-      "1 <= nums.length <= 10^5",
-      "1 <= k <= number of unique elements",
-      "Target O(N) time (Bucket Sort) or O(N log k) time (Min-Heap)"
-    ],
-    "optimalComplexity": "O(N) time, O(N) space (Frequency Bucket Sort)",
-    "expectedEdgeCases": [
-      "k equals the number of unique elements",
-      "All elements identical (frequency equals N)",
-      "Negative numbers in nums",
-      "Single element array with k = 1"
-    ],
-    "socraticHints": [
-      "After counting frequencies in a HashMap, what is the maximum possible frequency any element can have?",
-      "Since frequencies lie between 1 and N, how can you group elements by frequency without sorting or using a heap?",
-      "Create an array of N + 1 buckets indexed by frequency, place each unique number into buckets[freq], and walk from index N down to 1 collecting k items."
-    ]
-  },
-  {
-    "id": "dsa-first-missing-positive",
-    "title": "First Missing Positive",
-    "category": "DSA",
-    "difficulty": "Hard",
-    "estimatedMinutes": 12,
-    "tags": [
-      "Arrays",
-      "Cyclic Sort",
-      "In-Place",
-      "Array"
-    ],
-    "prompt": "Given an unsorted integer array that may contain negatives, zeros, and duplicates, find the smallest missing positive integer starting from 1. You must achieve O(N) time and O(1) auxiliary space by mutating the array in place.",
-    "constraints": [
-      "1 <= nums.length <= 10^5",
-      "-2^31 <= nums[i] <= 2^31 - 1",
-      "Strict O(N) time and O(1) extra space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Cyclic Sort / Index Marking)",
-    "expectedEdgeCases": [
-      "Array contains 1 through N consecutively (answer is N + 1)",
-      "All elements are negative or zero (answer is 1)",
-      "Duplicate values causing infinite swap loops if not checked",
-      "Values larger than N or equal to INT_MIN"
-    ],
-    "socraticHints": [
-      "For an array of length N, why must the smallest missing positive integer lie strictly in the range 1 to N + 1?",
-      "If every valid value v in [1, N] belongs at index v - 1, how can you place values into their home slots in O(N) total swaps?",
-      "While nums[i] is in [1, N] and nums[nums[i] - 1] != nums[i], swap them; then scan left-to-right for the first index i where nums[i] != i + 1."
-    ]
-  },
-  {
-    "id": "dsa-next-permutation",
-    "title": "Next Permutation",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Arrays",
-      "Two Pointers",
-      "Array"
-    ],
-    "prompt": "Given an array of integers representing a permutation, rearrange it in place into the next lexicographically greater permutation. If the array is already in descending order, rearrange it into the smallest ascending order. Aim for O(N) time and O(1) space.",
-    "constraints": [
-      "1 <= nums.length <= 1000",
-      "0 <= nums[i] <= 100",
-      "Must modify the array in place with O(1) extra memory"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space",
-    "expectedEdgeCases": [
-      "Entire array is strictly descending (wrap around to full reverse)",
-      "Duplicate values requiring strict inequality when finding the pivot and successor",
-      "Single-element array",
-      "Already minimal ascending permutation"
-    ],
-    "socraticHints": [
-      "Reading from right to left, which part of the array can no longer be made larger by rearranging only its suffix?",
-      "Once you find the first dip where nums[i] < nums[i + 1], which element in the descending suffix should you swap with nums[i]?",
-      "Swap nums[i] with the rightmost element strictly greater than nums[i], then reverse the suffix from i + 1 to the end so it becomes ascending."
-    ]
-  },
-  {
-    "id": "dsa-majority-element",
-    "title": "Majority Element",
-    "category": "DSA",
-    "difficulty": "Easy",
-    "estimatedMinutes": 7,
-    "tags": [
-      "Arrays",
-      "Boyer-Moore Voting",
-      "Array",
-      "Hash Table"
-    ],
-    "prompt": "Given an integer array where one majority element is guaranteed to appear strictly more than N divided by 2 times, find and return that element in O(N) time and O(1) extra space.",
-    "constraints": [
-      "1 <= nums.length <= 10^5",
-      "-10^9 <= nums[i] <= 10^9",
-      "Target O(N) time and O(1) extra space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Boyer-Moore Majority Vote)",
-    "expectedEdgeCases": [
-      "Single-element array",
-      "Majority element concentrated at the very end",
-      "Negative numbers and zero",
-      "What changes if a majority element is not guaranteed (requires a second verification pass)"
-    ],
-    "socraticHints": [
-      "If you pair off and cancel out every two distinct elements in the array, which element must survive?",
-      "Track a candidate and a running balance counter. What happens when the counter hits zero?",
-      "When count is 0, set candidate = num; then increment count if num == candidate else decrement count. The final candidate is the majority element."
-    ]
-  },
-  {
-    "id": "dsa-valid-palindrome",
-    "title": "Valid Palindrome",
-    "category": "DSA",
-    "difficulty": "Easy",
-    "estimatedMinutes": 7,
-    "tags": [
-      "Strings",
-      "Two Pointers",
-      "String"
-    ],
-    "prompt": "Given a string containing letters, digits, spaces, and punctuation, determine whether it reads the same forward and backward after converting uppercase letters to lowercase and ignoring all non-alphanumeric characters. Solve it in O(N) time and O(1) extra space without building a cleaned copy.",
-    "constraints": [
-      "1 <= s.length <= 2 * 10^5",
-      "s consists of printable ASCII characters",
-      "Target O(N) time and O(1) extra space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Two Pointers)",
-    "expectedEdgeCases": [
-      "String containing only spaces and punctuation (valid palindrome)",
-      "Single alphanumeric character",
-      "Digits mixed with letters (digits count as alphanumeric)",
-      "Mixed uppercase and lowercase letters"
-    ],
-    "socraticHints": [
-      "Why does filtering into a new string take O(N) extra memory, and how can two pointers avoid it?",
-      "When advancing left and right pointers to skip punctuation, what boundary condition prevents them from crossing out of bounds?",
-      "Keep left < right inside inner skip loops for non-alphanumeric characters, then compare lowercase characters and return false on the first mismatch."
-    ]
-  },
-  {
-    "id": "dsa-two-sum-ii-input-array-is-sorted",
-    "title": "Two Sum II - Input Array Is Sorted",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 7,
-    "tags": [
-      "Arrays",
-      "Two Pointers",
-      "Array"
-    ],
-    "prompt": "Given a 1-indexed array of integers sorted in non-decreasing order and a target sum, find the two indices whose values sum to target using strict O(1) extra space.",
-    "constraints": [
-      "2 <= numbers.length <= 10^5",
-      "Array is sorted in non-decreasing order",
-      "Exactly one solution exists; O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Converging Two Pointers)",
-    "expectedEdgeCases": [
-      "1-based index requirement in the returned pair",
-      "Duplicate values summing to target",
-      "Negative numbers in the sorted array",
-      "Potential integer overflow if values are near 32-bit bounds"
-    ],
-    "socraticHints": [
-      "Start with pointers at both ends. If numbers[left] + numbers[right] is strictly greater than target, why can you safely discard right?",
-      "Similarly, when the sum is too small, which pointer must move to increase the sum?",
-      "Move left++ when sum < target and right-- when sum > target; return [left + 1, right + 1] once they match."
     ]
   },
   {
@@ -1356,68 +1142,6 @@
     ]
   },
   {
-    "id": "dsa-sort-colors",
-    "title": "Sort Colors",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Arrays",
-      "Two Pointers",
-      "Dutch National Flag",
-      "Array"
-    ],
-    "prompt": "Given an array containing only the integers 0, 1, and 2, sort it in place in a single pass using O(1) extra space so all 0s come first, followed by 1s, then 2s.",
-    "constraints": [
-      "1 <= nums.length <= 10^5",
-      "nums[i] is 0, 1, or 2",
-      "Single-pass O(N) time and O(1) space without built-in sort"
-    ],
-    "optimalComplexity": "O(N) single-pass time, O(1) space (Dutch National Flag)",
-    "expectedEdgeCases": [
-      "Array missing one or two of the three colors",
-      "Single-element array or already sorted array",
-      "Do NOT increment mid after swapping with high because the swapped-in value is unexamined",
-      "Boundary condition mid <= high (not mid < high)"
-    ],
-    "socraticHints": [
-      "Maintain three regions using pointers low, mid, and high: 0s before low, 1s from low to mid - 1, unknown from mid to high, and 2s after high.",
-      "When nums[mid] is 2 and you swap it with nums[high], why must you keep mid at the same index on the next iteration?",
-      "If nums[mid] == 0 swap with low and advance both low and mid; if 1 advance mid; if 2 swap with high and decrement high only."
-    ]
-  },
-  {
-    "id": "dsa-best-time-to-buy-and-sell-stock",
-    "title": "Best Time to Buy and Sell Stock",
-    "category": "DSA",
-    "difficulty": "Easy",
-    "estimatedMinutes": 7,
-    "tags": [
-      "Arrays",
-      "Sliding Window",
-      "Greedy",
-      "Array"
-    ],
-    "prompt": "Given an array of daily stock prices, find the maximum profit achievable from one buy followed by one later sell. Return 0 if no profit is possible. Solve in a single pass with O(1) space.",
-    "constraints": [
-      "1 <= prices.length <= 10^5",
-      "0 <= prices[i] <= 10^4",
-      "Target O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space",
-    "expectedEdgeCases": [
-      "Strictly decreasing prices (profit is 0)",
-      "Single day of prices (profit is 0)",
-      "Global minimum occurs after the best selling peak",
-      "Flat identical prices throughout"
-    ],
-    "socraticHints": [
-      "If you decide to sell on day i, what single piece of information from days 0 through i - 1 maximizes your profit?",
-      "Can you track that value in one variable as you scan left to right?",
-      "Track minPriceSoFar initialized to prices[0]; at each day update maxProfit = max(maxProfit, price - minPriceSoFar) and minPriceSoFar = min(minPriceSoFar, price)."
-    ]
-  },
-  {
     "id": "dsa-longest-substring-without-repeating-characters",
     "title": "Longest Substring Without Repeating Characters",
     "category": "DSA",
@@ -1446,37 +1170,6 @@
       "Maintain a sliding window [left, right] where every character inside is unique. What must happen when s[right] is already in the window?",
       "If you store each character last-seen index in a map or 128-entry array, how can left jump directly instead of stepping one by one?",
       "Update left = max(left, lastSeen[c] + 1) so left never moves backward, record lastSeen[c] = right, and update maxLen = max(maxLen, right - left + 1)."
-    ]
-  },
-  {
-    "id": "dsa-longest-repeating-character-replacement",
-    "title": "Longest Repeating Character Replacement",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 11,
-    "tags": [
-      "Strings",
-      "Sliding Window",
-      "Hash Table",
-      "String"
-    ],
-    "prompt": "Given an uppercase English string s and an integer k, you may replace at most k characters with any uppercase letter. Return the length of the longest substring that can be turned into all identical characters. Explain why you never need to recompute maxFreq when shrinking the window.",
-    "constraints": [
-      "1 <= s.length <= 10^5",
-      "0 <= k <= s.length",
-      "Uppercase English letters only; target O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (26-char counts)",
-    "expectedEdgeCases": [
-      "k = 0 (reduces to longest contiguous run of same character)",
-      "k >= s.length (entire string is valid)",
-      "Single-character string",
-      "Window shrinks by 1 without reducing historical maxFreq"
-    ],
-    "socraticHints": [
-      "Inside a window of length L, if the most frequent character occurs maxFreq times, how many replacements are needed to make the whole window uniform?",
-      "The window is valid whenever windowLen - maxFreq <= k. Why does keeping historical maxFreq instead of recomputing it over 26 chars still guarantee the exact maximum length?",
-      "Because a longer valid window can only occur when a new character exceeds the previous maxFreq; slide left by 1 whenever right - left + 1 - maxFreq > k."
     ]
   },
   {
@@ -1511,37 +1204,6 @@
     ]
   },
   {
-    "id": "dsa-permutation-in-string",
-    "title": "Permutation in String",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Strings",
-      "Sliding Window",
-      "Hash Table",
-      "Two Pointers"
-    ],
-    "prompt": "Given two lowercase strings s1 and s2, return true if s2 contains any contiguous substring that is a permutation of s1. Solve in O(N) time and O(1) space.",
-    "constraints": [
-      "1 <= s1.length, s2.length <= 10^5",
-      "Lowercase English letters only",
-      "Target O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Fixed-Size Sliding Window)",
-    "expectedEdgeCases": [
-      "s1 is longer than s2 (immediately return false)",
-      "s1 equals s2 or has length 1",
-      "Repeated characters in s1",
-      "Match occurs at the very end of s2"
-    ],
-    "socraticHints": [
-      "Every permutation of s1 has the exact same length and 26-letter frequency histogram. What size should your sliding window over s2 be?",
-      "Maintain a fixed window of size s1.length and update two frequency counts as one character enters and one leaves.",
-      "Track a matches count out of 26 letters so each slide updates in O(1) time and returns true as soon as matches == 26."
-    ]
-  },
-  {
     "id": "dsa-search-in-rotated-sorted-array",
     "title": "Search in Rotated Sorted Array",
     "category": "DSA",
@@ -1569,186 +1231,6 @@
       "When you split a rotated sorted array at mid, what invariant always holds for at least one of the two halves?",
       "Check if nums[left] <= nums[mid] to see if the left half is sorted. Note the <= for when left == mid.",
       "Once you know which half is cleanly sorted, check if target lies within that half bounds; if so search inside it, otherwise discard it and search the other half."
-    ]
-  },
-  {
-    "id": "dsa-find-minimum-in-rotated-sorted-array",
-    "title": "Find Minimum in Rotated Sorted Array",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Binary Search",
-      "Arrays",
-      "Array"
-    ],
-    "prompt": "Given an array of distinct integers originally sorted in ascending order and then rotated between 1 and N times, return the minimum element in O(log N) time.",
-    "constraints": [
-      "1 <= nums.length <= 10^5",
-      "All elements are unique",
-      "Strict O(log N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(log N) time, O(1) space",
-    "expectedEdgeCases": [
-      "Array is not rotated at all (nums[left] < nums[right])",
-      "Single-element array",
-      "Minimum is at the very last index",
-      "Two-element rotated array [2, 1]"
-    ],
-    "socraticHints": [
-      "Compare nums[mid] against nums[right]. If nums[mid] > nums[right], which half must contain the inflection point?",
-      "If nums[mid] <= nums[right], could mid itself be the minimum element?",
-      "Use while (left < right): if nums[mid] > nums[right] set left = mid + 1, else set right = mid. Return nums[left]."
-    ]
-  },
-  {
-    "id": "dsa-search-a-2d-matrix",
-    "title": "Search a 2D Matrix",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 8,
-    "tags": [
-      "Binary Search",
-      "Matrix",
-      "Array"
-    ],
-    "prompt": "You have an M by N integer matrix where each row is sorted left to right and the first element of each row is strictly greater than the last element of the previous row. Determine if a target exists in O(log(M * N)) time.",
-    "constraints": [
-      "1 <= M, N <= 10^4",
-      "-10^4 <= matrix[i][j], target <= 10^4",
-      "Target O(log(M * N)) time and O(1) space"
-    ],
-    "optimalComplexity": "O(log(M * N)) time, O(1) space",
-    "expectedEdgeCases": [
-      "Single row or single column matrix",
-      "Target smaller than matrix[0][0] or larger than matrix[M-1][N-1]",
-      "Target located at the first or last element of a row",
-      "Avoid using M instead of N when converting flat index to (row, col)"
-    ],
-    "socraticHints": [
-      "Because every row starts higher than the previous row ends, what does the matrix look like if flattened row by row?",
-      "How do you map a virtual 1D index mid in [0, M*N - 1] back to (row, col) in O(1)?",
-      "Binary search low = 0 to high = M * N - 1, indexing matrix[mid / N][mid % N] with zero extra memory."
-    ]
-  },
-  {
-    "id": "dsa-find-peak-element",
-    "title": "Find Peak Element",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Binary Search",
-      "Arrays",
-      "Array"
-    ],
-    "prompt": "A peak element is strictly greater than its immediate neighbors, assuming elements outside the array bounds are negative infinity. Given an array where no two adjacent elements are equal, find any peak index in O(log N) time.",
-    "constraints": [
-      "1 <= nums.length <= 10^5",
-      "nums[i] != nums[i + 1] for all valid i",
-      "Strict O(log N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(log N) time, O(1) space",
-    "expectedEdgeCases": [
-      "Single-element array (index 0 is a peak)",
-      "Strictly increasing array (last element is a peak)",
-      "Strictly decreasing array (first element is a peak)",
-      "Multiple peaks exist (any valid peak index is accepted)"
-    ],
-    "socraticHints": [
-      "At index mid, compare nums[mid] with nums[mid + 1]. If nums[mid] < nums[mid + 1], you are walking uphill to the right—why is a peak guaranteed to exist on the right side?",
-      "Conversely, if nums[mid] > nums[mid + 1], can mid itself be a peak?",
-      "Use while (left < right): if nums[mid] < nums[mid + 1] set left = mid + 1, else set right = mid. Return left."
-    ]
-  },
-  {
-    "id": "dsa-capacity-to-ship-packages-within-d-days",
-    "title": "Capacity To Ship Packages Within D Days",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Binary Search",
-      "Greedy",
-      "Arrays",
-      "Array"
-    ],
-    "prompt": "Packages on a conveyor belt have given weights and must be shipped in exact order within D days. Each day you load consecutive packages up to the ship weight capacity. Find the minimum ship capacity needed to ship everything within D days.",
-    "constraints": [
-      "1 <= D <= weights.length <= 5 * 10^4",
-      "1 <= weights[i] <= 500",
-      "Target O(N log(sum(weights))) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N log S) time where S = sum(weights), O(1) space",
-    "expectedEdgeCases": [
-      "D equals 1 (capacity must be sum of all weights)",
-      "D equals weights.length (capacity must be max(weights))",
-      "Setting low smaller than max(weights) breaks feasibility",
-      "Counting the final partial day properly in the greedy simulation"
-    ],
-    "socraticHints": [
-      "If a ship of capacity C can finish in D days, can any capacity larger than C also finish in D days?",
-      "What are the tightest lower and upper bounds for the binary search over capacity C?",
-      "Binary search capacity in [max(weights), sum(weights)]; for each mid, greedily pack packages in order counting days needed and shrink right when days <= D."
-    ]
-  },
-  {
-    "id": "dsa-valid-parentheses",
-    "title": "Valid Parentheses",
-    "category": "DSA",
-    "difficulty": "Easy",
-    "estimatedMinutes": 7,
-    "tags": [
-      "Stack",
-      "Strings",
-      "String"
-    ],
-    "prompt": "Given a string containing only round, square, and curly brackets, determine whether every opening bracket is closed by the same type in the correct nested order. Walk through your stack invariants and edge cases.",
-    "constraints": [
-      "1 <= s.length <= 10^5",
-      "Characters are limited to (), [], {}",
-      "Target O(N) time and O(N) space"
-    ],
-    "optimalComplexity": "O(N) time, O(N) space",
-    "expectedEdgeCases": [
-      "Odd-length string (can immediately return false)",
-      "Closing bracket encountered when stack is empty",
-      "Unclosed opening brackets still left on the stack at the end",
-      "Interleaved brackets like \"([)]\""
-    ],
-    "socraticHints": [
-      "Which opening bracket must be matched first when you encounter a closing bracket?",
-      "Push expected closing brackets (or opening brackets) onto a stack; what two failure checks happen on a closing bracket?",
-      "Return false if the stack is empty or top does not match, and after scanning the whole string verify the stack is completely empty."
-    ]
-  },
-  {
-    "id": "dsa-min-stack",
-    "title": "Min Stack",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Stack",
-      "Design"
-    ],
-    "prompt": "Design a stack that supports push, pop, top, and retrieving the minimum element in strict O(1) time for every operation. Explain how you handle duplicate minimums cleanly.",
-    "constraints": [
-      "-2^31 <= val <= 2^31 - 1",
-      "Up to 3 * 10^4 calls; pop, top, getMin called on non-empty stacks",
-      "Strict O(1) time for all four operations"
-    ],
-    "optimalComplexity": "O(1) time per operation, O(N) space",
-    "expectedEdgeCases": [
-      "Duplicate minimum values pushed consecutively (must NOT lose minimum on first pop)",
-      "Minimum element is popped and previous minimum must be restored",
-      "32-bit integer overflow if using delta encoding without 64-bit longs",
-      "Single element pushed and popped"
-    ],
-    "socraticHints": [
-      "If you only keep a single minValue variable, what breaks the moment you pop the current minimum?",
-      "Every prefix of the stack has a fixed minimum. How can you store that minimum alongside each entry or in a parallel stack?",
-      "Push (val, min(val, currentMin)) pairs onto the stack (or push onto an auxiliary minStack whenever val <= minStack.peek()), guaranteeing O(1) push, pop, top, and getMin."
     ]
   },
   {
@@ -1814,67 +1296,6 @@
     ]
   },
   {
-    "id": "dsa-car-fleet",
-    "title": "Car Fleet",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Monotonic Stack",
-      "Sorting",
-      "Greedy",
-      "Array"
-    ],
-    "prompt": "N cars travel along a single-lane road toward a target mile marker from given starting positions and constant speeds. A faster car cannot pass a slower car ahead of it and instead joins its fleet at the slower speed. Return how many distinct car fleets arrive at the target.",
-    "constraints": [
-      "1 <= n <= 10^5",
-      "0 <= position[i] < target <= 10^6",
-      "All starting positions are unique; target O(N log N) time"
-    ],
-    "optimalComplexity": "O(N log N) time, O(N) space (Sort by Position + Arrival Time)",
-    "expectedEdgeCases": [
-      "Two cars arriving at the exact same time at target count as ONE fleet",
-      "Floating-point division (target - pos) / speed (avoid integer truncation)",
-      "Single car returns 1 fleet",
-      "Fastest car starts closest to target (never catches anyone)"
-    ],
-    "socraticHints": [
-      "Which car can never be blocked by any other car, and why should you process cars from closest to target backward?",
-      "Compute each car solo arrival time (target - pos) / speed. When does a car behind catch up to the fleet ahead?",
-      "Sort cars by position descending and track the slowest leadTime seen so far; only increment fleetCount when a car arrival time is strictly greater than leadTime."
-    ]
-  },
-  {
-    "id": "dsa-reverse-linked-list",
-    "title": "Reverse Linked List",
-    "category": "DSA",
-    "difficulty": "Easy",
-    "estimatedMinutes": 7,
-    "tags": [
-      "Linked List",
-      "Pointers",
-      "Recursion"
-    ],
-    "prompt": "Given the head of a singly linked list, reverse the list in place and return the new head. Compare iterative O(1) space versus recursive O(N) stack space.",
-    "constraints": [
-      "0 <= number of nodes <= 10^4",
-      "-5000 <= Node.val <= 5000",
-      "Target O(N) time and O(1) extra space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Iterative 3-Pointer Reversal)",
-    "expectedEdgeCases": [
-      "Empty list (head is null)",
-      "Single-node list",
-      "Losing the rest of the list if next is not saved before rewiring",
-      "Leaving a cycle on the original head if its next is not set to null"
-    ],
-    "socraticHints": [
-      "Before redirecting curr.next to point backward to prev, what pointer must you save first?",
-      "What should prev start as so the original head naturally becomes the tail pointing to null?",
-      "Loop while curr != null: save next = curr.next, set curr.next = prev, shift prev = curr and curr = next, and return prev."
-    ]
-  },
-  {
     "id": "dsa-linked-list-cycle",
     "title": "Linked List Cycle",
     "category": "DSA",
@@ -1902,243 +1323,6 @@
       "Move slow by 1 step and fast by 2 steps. Once both enter a cycle, how does the gap between them change on every step?",
       "Because the gap shrinks by exactly 1 node per step, can fast ever jump past slow without landing on it?",
       "While fast != null and fast.next != null, advance slow = slow.next and fast = fast.next.next; return true if slow == fast, else false."
-    ]
-  },
-  {
-    "id": "dsa-merge-two-sorted-lists",
-    "title": "Merge Two Sorted Lists",
-    "category": "DSA",
-    "difficulty": "Easy",
-    "estimatedMinutes": 7,
-    "tags": [
-      "Linked List",
-      "Two Pointers",
-      "Recursion"
-    ],
-    "prompt": "Given the heads of two sorted singly linked lists, splice their existing nodes together into one sorted linked list in O(M + N) time and O(1) extra space.",
-    "constraints": [
-      "0 <= list lengths <= 500",
-      "Both lists are sorted in non-decreasing order",
-      "Target O(M + N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(M + N) time, O(1) space (Dummy Sentinel Head)",
-    "expectedEdgeCases": [
-      "One or both input lists are null",
-      "Lists of very different lengths (attach remaining tail directly)",
-      "Duplicate values across both lists",
-      "Avoiding special-case head initialization using a dummy sentinel node"
-    ],
-    "socraticHints": [
-      "How does a dummy sentinel node eliminate special-case branches for choosing the very first head node?",
-      "Once either pointer hits null, do you need to loop through the remaining nodes of the other list?",
-      "Attach whichever head is smaller to tail.next, advance that list and tail, and after the loop attach the single remaining non-null list in O(1)."
-    ]
-  },
-  {
-    "id": "dsa-remove-nth-node-from-end-of-list",
-    "title": "Remove Nth Node From End of List",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Linked List",
-      "Two Pointers"
-    ],
-    "prompt": "Given the head of a singly linked list and an integer n, remove the nth node from the end of the list in a single pass with O(1) extra space and return the head.",
-    "constraints": [
-      "1 <= list length <= 1000",
-      "1 <= n <= list length",
-      "Single-pass O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) single-pass time, O(1) space",
-    "expectedEdgeCases": [
-      "Removing the very first head node (n equals list length)",
-      "Single-node list with n = 1 (returns null)",
-      "Removing the tail node (n = 1)",
-      "Off-by-one gap so slow lands on the predecessor of the target node"
-    ],
-    "socraticHints": [
-      "To delete a node in a singly linked list, you need a pointer to its predecessor. What happens if the target node is the head itself?",
-      "Create a dummy node pointing to head. How many steps ahead of slow should fast start so slow stops right before the nth-from-end node?",
-      "Advance fast n + 1 steps from dummy, then move fast and slow together until fast is null; unlink slow.next = slow.next.next and return dummy.next."
-    ]
-  },
-  {
-    "id": "dsa-reorder-list",
-    "title": "Reorder List",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 11,
-    "tags": [
-      "Linked List",
-      "Two Pointers"
-    ],
-    "prompt": "Given a singly linked list L0 -> L1 -> ... -> Ln, reorder it in place into L0 -> Ln -> L1 -> Ln-1 -> L2 -> Ln-2 without modifying node values. Aim for O(N) time and O(1) extra space.",
-    "constraints": [
-      "1 <= list length <= 5 * 10^4",
-      "Modify node pointers in place with O(1) extra space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Find Mid + Reverse + Merge)",
-    "expectedEdgeCases": [
-      "Single-node or two-node list (no-op)",
-      "Odd versus even length lists",
-      "Forgetting to set slow.next = null to split the two halves causes a cycle",
-      "Preserving next pointers during alternating merge"
-    ],
-    "socraticHints": [
-      "Notice the reordered list interleaves the first half forward with the second half backward. What three classic linked-list building blocks combine to solve this?",
-      "Use fast/slow pointers to find the midpoint and explicitly terminate the first half with slow.next = null.",
-      "Reverse the second half in place, then weave nodes alternately from the first half and reversed second half until the second half is exhausted."
-    ]
-  },
-  {
-    "id": "dsa-copy-list-with-random-pointer",
-    "title": "Copy List with Random Pointer",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 11,
-    "tags": [
-      "Linked List",
-      "HashMap",
-      "Hash Table"
-    ],
-    "prompt": "Given a linked list where each node has both a next pointer and a random pointer that may point to any node in the list or null, construct a deep copy of the entire list. Discuss both the HashMap approach and the O(1) space interleaving trick.",
-    "constraints": [
-      "0 <= list length <= 10^4",
-      "Random pointer may point to null, self, or an earlier/later node",
-      "Target O(N) time; O(N) space (HashMap) or O(1) aux space (Interleaving)"
-    ],
-    "optimalComplexity": "O(N) time, O(1) aux space (Interleaving) or O(N) space (HashMap)",
-    "expectedEdgeCases": [
-      "Empty list returning null",
-      "Node random pointer pointing to itself",
-      "Multiple nodes sharing the same random target",
-      "Restoring the original list pointers intact when using O(1) interleaving"
-    ],
-    "socraticHints": [
-      "Why can you not wire random pointers in a single naive pass before all cloned nodes exist?",
-      "A HashMap from original node to cloned node solves it in two passes. Can you encode that exact mapping right inside the list itself for O(1) extra space?",
-      "Interleave each clone directly after its original node (A -> A' -> B -> B'), wire A'.random = A.random.next, then unzip the two lists cleanly."
-    ]
-  },
-  {
-    "id": "dsa-invert-binary-tree",
-    "title": "Invert Binary Tree",
-    "category": "DSA",
-    "difficulty": "Easy",
-    "estimatedMinutes": 7,
-    "tags": [
-      "Trees",
-      "DFS",
-      "BFS",
-      "Tree"
-    ],
-    "prompt": "Given the root of a binary tree, mirror the tree by swapping the left and right child of every node and return the root. Discuss recursion stack depth on skewed trees versus an iterative queue.",
-    "constraints": [
-      "0 <= number of nodes <= 10^4",
-      "Target O(N) time and O(H) space where H is tree height"
-    ],
-    "optimalComplexity": "O(N) time, O(H) space (DFS) or O(W) space (BFS)",
-    "expectedEdgeCases": [
-      "Null root returning null",
-      "Single-node tree",
-      "Completely skewed tree (height equals N)",
-      "Nodes with only one child"
-    ],
-    "socraticHints": [
-      "At any node, does swapping left and right children before or after recursing change the final mirrored tree?",
-      "What is the space complexity on a balanced tree versus a completely skewed linked-list-like tree?",
-      "Base case: return null if root is null; swap root.left and root.right, recurse on both children (or use an explicit queue for BFS), and return root."
-    ]
-  },
-  {
-    "id": "dsa-maximum-depth-of-binary-tree",
-    "title": "Maximum Depth of Binary Tree",
-    "category": "DSA",
-    "difficulty": "Easy",
-    "estimatedMinutes": 7,
-    "tags": [
-      "Trees",
-      "DFS",
-      "BFS",
-      "Tree"
-    ],
-    "prompt": "Given the root of a binary tree, return its maximum depth, defined as the number of nodes along the longest path from the root down to the farthest leaf node.",
-    "constraints": [
-      "0 <= number of nodes <= 10^4",
-      "Target O(N) time and O(H) space"
-    ],
-    "optimalComplexity": "O(N) time, O(H) space (DFS)",
-    "expectedEdgeCases": [
-      "Empty tree has depth 0",
-      "Single root node has depth 1",
-      "Skewed tree of depth N causing deep recursion",
-      "Unbalanced branches with very different depths"
-    ],
-    "socraticHints": [
-      "If you know the maximum depth of the left subtree and right subtree, how do you compute the depth at the current node?",
-      "What base value should a null child return so a single leaf node evaluates to depth 1?",
-      "Return 0 for null, otherwise return 1 + max(maxDepth(left), maxDepth(right)); or count levels in an iterative BFS."
-    ]
-  },
-  {
-    "id": "dsa-diameter-of-binary-tree",
-    "title": "Diameter of Binary Tree",
-    "category": "DSA",
-    "difficulty": "Easy",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Trees",
-      "DFS",
-      "Tree",
-      "Depth-First Search"
-    ],
-    "prompt": "Given the root of a binary tree, return the length of its diameter, defined as the number of edges on the longest path between any two nodes in the tree. Note that the longest path does not have to pass through the root.",
-    "constraints": [
-      "1 <= number of nodes <= 10^4",
-      "Target O(N) time and O(H) space (single DFS pass)"
-    ],
-    "optimalComplexity": "O(N) time, O(H) space",
-    "expectedEdgeCases": [
-      "Single-node tree has diameter 0 edges",
-      "Longest path lies entirely inside one subtree without passing through root",
-      "Confusing edge count versus node count",
-      "Recomputing height at every node accidentally creates O(N^2) time"
-    ],
-    "socraticHints": [
-      "For a path whose highest turning point is node u, how does its edge length relate to the heights of u.left and u.right?",
-      "What should your recursive DFS return to its parent versus what should it update in a shared maxDiameter variable?",
-      "In a single post-order DFS, compute leftH and rightH, update maxDiameter = max(maxDiameter, leftH + rightH), and return 1 + max(leftH, rightH) to the parent."
-    ]
-  },
-  {
-    "id": "dsa-binary-tree-level-order-traversal",
-    "title": "Binary Tree Level Order Traversal",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 8,
-    "tags": [
-      "Trees",
-      "BFS",
-      "Queue",
-      "Tree"
-    ],
-    "prompt": "Given the root of a binary tree, return its node values grouped level by level from top to bottom and left to right. Walk through how you separate levels cleanly in a single queue.",
-    "constraints": [
-      "0 <= number of nodes <= 10^4",
-      "Target O(N) time and O(W) space where W is max tree width"
-    ],
-    "optimalComplexity": "O(N) time, O(W) space (BFS Queue)",
-    "expectedEdgeCases": [
-      "Null root returning empty list",
-      "Tree with only left children or only right children",
-      "Forgetting to snapshot queue.size() before iterating the current level",
-      "Full bottom level containing up to N / 2 nodes"
-    ],
-    "socraticHints": [
-      "With a FIFO queue starting with root, how do you know exactly how many nodes belong to the current level before enqueuing children?",
-      "Capture levelSize = queue.size() at the start of each outer loop iteration.",
-      "Pop exactly levelSize nodes into the current level list, enqueuing each non-null left and right child for the next level."
     ]
   },
   {
@@ -2173,36 +1357,6 @@
     ]
   },
   {
-    "id": "dsa-kth-smallest-element-in-a-bst",
-    "title": "Kth Smallest Element in a BST",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Trees",
-      "BST",
-      "Inorder Traversal",
-      "Tree"
-    ],
-    "prompt": "Given the root of a Binary Search Tree and an integer k, return the kth smallest value (1-indexed) in the tree. Also discuss how you would optimize frequent queries if the BST is mutated often.",
-    "constraints": [
-      "1 <= k <= N <= 10^4",
-      "Target O(H + k) time and O(H) space"
-    ],
-    "optimalComplexity": "O(H + k) time, O(H) space (Early-Exit Iterative Inorder)",
-    "expectedEdgeCases": [
-      "k = 1 (leftmost node in the tree)",
-      "k = N (rightmost node in the tree)",
-      "Single-node tree",
-      "Follow-up: augment each node with subtree size for O(H) queries under inserts/deletes"
-    ],
-    "socraticHints": [
-      "Which traversal visits a Binary Search Tree in exact ascending sorted order?",
-      "Why is an iterative stack-based inorder traversal better than collecting all N nodes into an array?",
-      "Walk left pushing nodes onto a stack; on each pop decrement k and return immediately when k == 0, visiting only O(H + k) nodes."
-    ]
-  },
-  {
     "id": "dsa-binary-tree-maximum-path-sum",
     "title": "Binary Tree Maximum Path Sum",
     "category": "DSA",
@@ -2231,37 +1385,6 @@
       "At node u, distinguish between the best arch path that turns at u (left + u + right) versus the best single-branch gain u can pass up to its parent.",
       "If a child subtree returns a negative gain, should you include it in your path?",
       "Compute leftGain = max(0, dfs(left)) and rightGain = max(0, dfs(right)), update globalMax with u.val + leftGain + rightGain, and return u.val + max(leftGain, rightGain)."
-    ]
-  },
-  {
-    "id": "dsa-construct-binary-tree-from-preorder-and-inorder-traversal",
-    "title": "Construct Binary Tree from Preorder and Inorder Traversal",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 11,
-    "tags": [
-      "Trees",
-      "Divide and Conquer",
-      "HashMap",
-      "Array"
-    ],
-    "prompt": "Given two integer arrays representing the preorder and inorder traversals of a binary tree with unique values, reconstruct and return the binary tree in O(N) time.",
-    "constraints": [
-      "1 <= preorder.length == inorder.length <= 10^4",
-      "All node values are unique",
-      "Target O(N) time and O(N) space"
-    ],
-    "optimalComplexity": "O(N) time, O(N) space (HashMap Index Lookup + Recursion)",
-    "expectedEdgeCases": [
-      "Single-node tree",
-      "Completely left-skewed or right-skewed tree",
-      "Linear scan in inorder array causes O(N^2) time on skewed trees without a HashMap",
-      "Array slicing inside recursion causes O(N^2) time/space—pass index bounds instead"
-    ],
-    "socraticHints": [
-      "In preorder traversal, which element is guaranteed to be the root of the current subtree?",
-      "Once you locate that root in the inorder array, what do the elements strictly left and strictly right of it represent?",
-      "Pre-index value -> inorder index in a HashMap, advance a shared preorder index pointer, and recurse with (inLeft, mid - 1) and (mid + 1, inRight) bounds in O(N) total time."
     ]
   },
   {
@@ -2296,254 +1419,6 @@
     ]
   },
   {
-    "id": "dsa-clone-graph",
-    "title": "Clone Graph",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Graphs",
-      "HashMap",
-      "BFS",
-      "DFS"
-    ],
-    "prompt": "Given a reference to a node in a connected undirected graph, return a deep copy of the entire graph. Explain how you handle cycles without infinite recursion or duplicate nodes.",
-    "constraints": [
-      "0 <= number of nodes <= 1000",
-      "Graph may contain cycles; no self-loops or repeated edges",
-      "Target O(V + E) time and O(V) space"
-    ],
-    "optimalComplexity": "O(V + E) time, O(V) space",
-    "expectedEdgeCases": [
-      "Null input node returns null",
-      "Single node with zero neighbors",
-      "Undirected cycles causing infinite loops if clone is not inserted into map BEFORE recursing",
-      "Disconnected components (guaranteed connected here, note assumption)"
-    ],
-    "socraticHints": [
-      "What data structure maps every original graph node to its newly allocated clone?",
-      "In DFS, if you recurse on neighbors BEFORE storing map[orig] = clone, what happens when a cycle points back to orig?",
-      "Insert clone into visitedMap immediately upon creation, then recursively or iteratively clone and append all neighbors in O(V + E) time."
-    ]
-  },
-  {
-    "id": "dsa-pacific-atlantic-water-flow",
-    "title": "Pacific Atlantic Water Flow",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 12,
-    "tags": [
-      "Graphs",
-      "BFS",
-      "DFS",
-      "Matrix"
-    ],
-    "prompt": "Given an M by N island height grid where the top and left borders touch the Pacific Ocean and the bottom and right borders touch the Atlantic Ocean, water flows to adjacent cells of equal or lower height. Return all cells that can reach both oceans in O(M * N) time.",
-    "constraints": [
-      "1 <= M, N <= 200",
-      "0 <= heights[r][c] <= 10^5",
-      "Target O(M * N) time and O(M * N) space"
-    ],
-    "optimalComplexity": "O(M * N) time, O(M * N) space (Reverse Multi-Source BFS/DFS)",
-    "expectedEdgeCases": [
-      "1 by 1 grid (cell touches both oceans)",
-      "Equal-height flat plateaus (water CAN flow between equal heights)",
-      "Top-right and bottom-left corners touch both oceans directly",
-      "Running DFS from every cell independently degrades to O((M*N)^2)"
-    ],
-    "socraticHints": [
-      "Instead of starting from every inland cell and flowing downhill, what happens if you start from the ocean edges and walk UPHILL?",
-      "How many multi-source traversals do you need—one for Pacific borders and one for Atlantic borders?",
-      "Seed two visited grids from the Pacific edges and Atlantic edges, traverse to neighbors with height >= current, and collect all cells marked in both grids."
-    ]
-  },
-  {
-    "id": "dsa-course-schedule-ii",
-    "title": "Course Schedule II",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Graphs",
-      "Topological Sort",
-      "BFS",
-      "Depth-First Search"
-    ],
-    "prompt": "Given N courses and directed prerequisite pairs [a, b] meaning b must be taken before a, return a valid ordering to finish all courses, or an empty array if a cycle makes completion impossible.",
-    "constraints": [
-      "1 <= N <= 10^5",
-      "0 <= prerequisites.length <= 2 * 10^5",
-      "Target O(V + E) time and O(V + E) space"
-    ],
-    "optimalComplexity": "O(V + E) time, O(V + E) space (Kahn Algorithm)",
-    "expectedEdgeCases": [
-      "Zero prerequisites (any order 0..N-1 is valid)",
-      "Cycle in a disconnected component (result length < N -> return empty array)",
-      "Multiple valid topological orders exist",
-      "Directing edge from prerequisite b -> course a (not reversed)"
-    ],
-    "socraticHints": [
-      "Make sure your edge direction goes from prerequisite b to dependent course a. Which courses have zero prerequisites remaining?",
-      "Use Kahn algorithm: enqueue all nodes with in-degree 0, append each popped node to the order, and decrement neighbor in-degrees.",
-      "After the queue drains, return the ordering only if its length equals N; otherwise a cycle prevented remaining courses from reaching in-degree 0, so return empty."
-    ]
-  },
-  {
-    "id": "dsa-redundant-connection",
-    "title": "Redundant Connection",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Graphs",
-      "Union-Find",
-      "Disjoint Set",
-      "Depth-First Search"
-    ],
-    "prompt": "A tree of N nodes was augmented with one extra undirected edge, creating exactly one cycle. Given the list of edges in order, return the last edge that can be removed so the remaining graph is a tree. Aim for near-O(N) time.",
-    "constraints": [
-      "3 <= N <= 10^4",
-      "Edges are 1-indexed from 1 to N",
-      "Target O(N * alpha(N)) time using Union-Find"
-    ],
-    "optimalComplexity": "O(N * alpha(N)) time, O(N) space (Disjoint Set Union)",
-    "expectedEdgeCases": [
-      "1-based node numbering (allocate parent array of size N + 1)",
-      "Multiple edges form the cycle—Union-Find naturally catches the LAST edge in input order",
-      "Path compression + union by rank keeps find nearly O(1)",
-      "Graph has no self-loops or duplicate edges"
-    ],
-    "socraticHints": [
-      "If you add edges one by one to an empty graph of N isolated vertices, what tells you an edge just closed a cycle?",
-      "What data structure tracks connected components and tests whether two endpoints already belong to the same component in near-O(1)?",
-      "Initialize a Union-Find with path compression and rank. For each edge (u, v), if find(u) == find(v), return that edge immediately; otherwise union(u, v)."
-    ]
-  },
-  {
-    "id": "dsa-network-delay-time",
-    "title": "Network Delay Time",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 11,
-    "tags": [
-      "Graphs",
-      "Dijkstra",
-      "Heap",
-      "Shortest Path"
-    ],
-    "prompt": "Given a directed weighted network of N nodes with non-negative travel times and a source node k, find the minimum time for a signal sent from k to reach all N nodes, or return -1 if any node is unreachable.",
-    "constraints": [
-      "1 <= k <= N <= 1000",
-      "0 <= weight <= 100",
-      "Target O((V + E) log V) time using Dijkstra"
-    ],
-    "optimalComplexity": "O((V + E) log V) time, O(V + E) space (Min-Heap Dijkstra)",
-    "expectedEdgeCases": [
-      "Unreachable node (visited count < N -> return -1)",
-      "Zero-weight edges",
-      "Stale duplicate entries in the min-heap (skip if dist > bestDist[u])",
-      "Why Dijkstra fails if negative edge weights were allowed"
-    ],
-    "socraticHints": [
-      "Because all edge weights are non-negative, which shortest-path algorithm finds the minimum arrival time from source k to every node?",
-      "Once you have the shortest arrival time to all N nodes, what single number represents the time until ALL nodes have received the signal?",
-      "Run min-heap Dijkstra from k skipping stale popped distances; if all N nodes are reached return max(dist), otherwise return -1."
-    ]
-  },
-  {
-    "id": "dsa-cheapest-flights-within-k-stops",
-    "title": "Cheapest Flights Within K Stops",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 12,
-    "tags": [
-      "Graphs",
-      "Bellman-Ford",
-      "BFS",
-      "Shortest Path"
-    ],
-    "prompt": "Given N cities, directed flights with prices, a source, a destination, and a maximum number of intermediate stops k, find the cheapest price from source to destination with at most k stops, or return -1 if impossible. Explain why standard Dijkstra breaks here.",
-    "constraints": [
-      "1 <= N <= 100",
-      "0 <= k < N",
-      "Target O(k * E) time using bounded Bellman-Ford"
-    ],
-    "optimalComplexity": "O(k * E) time, O(N) space (k + 1 rounds of Bellman-Ford)",
-    "expectedEdgeCases": [
-      "k = 0 allows only direct flights (1 edge, so k + 1 relaxation rounds)",
-      "Relaxing in place within the same round accidentally allows more than k + 1 edges (must copy prices array each round)",
-      "A more expensive path with fewer stops may beat a cheaper path that exceeds k stops",
-      "Destination unreachable within k stops returns -1"
-    ],
-    "socraticHints": [
-      "A path with at most k intermediate stops has at most how many flight edges?",
-      "If you relax all flights for exactly k + 1 rounds (like Bellman-Ford), why must you read from the previous round distance array while writing to a fresh copy?",
-      "Initialize dist[src] = 0, run k + 1 iterations relaxing every edge (u, v, w) from prevDist into nextDist, and return dist[dst] or -1 if still infinity."
-    ]
-  },
-  {
-    "id": "dsa-kth-largest-element-in-an-array",
-    "title": "Kth Largest Element in an Array",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Heap",
-      "Quickselect",
-      "Arrays",
-      "Array"
-    ],
-    "prompt": "Given an unsorted integer array and an integer k, return the kth largest element in sorted order (not the kth distinct element) without sorting the entire array. Compare a size-k min-heap versus Quickselect.",
-    "constraints": [
-      "1 <= k <= nums.length <= 10^5",
-      "-10^4 <= nums[i] <= 10^4",
-      "Target O(N log k) time (Min-Heap) or O(N) average time (Quickselect)"
-    ],
-    "optimalComplexity": "O(N log k) time, O(k) space (Min-Heap) or O(N) avg time (3-Way Quickselect)",
-    "expectedEdgeCases": [
-      "Duplicate elements (e.g. [3, 2, 3, 1] k=2 -> 3)",
-      "k = 1 or k = N",
-      "All elements equal (standard Lomuto Quickselect degrades to O(N^2) without 3-way partition or random pivot)",
-      "Negative integers in the array"
-    ],
-    "socraticHints": [
-      "If you keep a min-heap of size at most k as you stream the array, which element sits at the root of the heap at the end?",
-      "How does randomized Quickselect achieve O(N) average time, and what happens if all elements are duplicates?",
-      "Maintain a size-k min-heap for deterministic O(N log k), or use randomized 3-way Quickselect targeting index N - k for O(N) expected time."
-    ]
-  },
-  {
-    "id": "dsa-task-scheduler",
-    "title": "Task Scheduler",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 11,
-    "tags": [
-      "Heap",
-      "Greedy",
-      "HashMap",
-      "Array"
-    ],
-    "prompt": "Given an array of CPU tasks labeled A through Z and a non-negative cooldown interval n between two identical tasks, find the minimum total CPU intervals needed to finish all tasks (including idle slots). Discuss both the max-heap simulation and the O(N) greedy math formula.",
-    "constraints": [
-      "1 <= tasks.length <= 10^5",
-      "0 <= n <= 100",
-      "Target O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Greedy Idle-Frame Math)",
-    "expectedEdgeCases": [
-      "n = 0 (no cooldown; answer is tasks.length)",
-      "Multiple tasks tied for the maximum frequency",
-      "Plenty of distinct tasks fill all idle slots (answer must be max(tasks.length, frameFormula))",
-      "Only one unique task repeated M times"
-    ],
-    "socraticHints": [
-      "Which task frequency creates the primary bottleneck that forces idle slots?",
-      "If the most frequent task appears maxFreq times, imagine laying out maxFreq - 1 full frames of width n + 1, plus a final partial frame containing every task tied at maxFreq.",
-      "Compute (maxFreq - 1) * (n + 1) + countOfMaxFreqTasks, and return max(tasks.length, that formula) in O(N) time and O(1) space."
-    ]
-  },
-  {
     "id": "dsa-find-median-from-data-stream",
     "title": "Find Median from Data Stream",
     "category": "DSA",
@@ -2572,37 +1447,6 @@
       "To read the median in O(1), you need instant access to the largest element of the lower half and the smallest element of the upper half. Which two heaps give you those two ends?",
       "Keep a max-heap for the lower half and a min-heap for the upper half. What size invariant should you enforce after every insertion?",
       "Push into lower max-heap, move its top to upper min-heap so ordering holds, and rebalance so lower.size() is either equal to upper.size() or larger by 1."
-    ]
-  },
-  {
-    "id": "dsa-k-closest-points-to-origin",
-    "title": "K Closest Points to Origin",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Heap",
-      "Quickselect",
-      "Geometry",
-      "Array"
-    ],
-    "prompt": "Given an array of 2D points (x, y) and an integer k, return the k points closest to the origin (0, 0) by Euclidean distance. Avoid unnecessary floating-point square roots and compare a size-k max-heap against Quickselect.",
-    "constraints": [
-      "1 <= k <= points.length <= 10^5",
-      "-10^4 <= x, y <= 10^4",
-      "Target O(N log k) time (Max-Heap) or O(N) avg time (Quickselect)"
-    ],
-    "optimalComplexity": "O(N log k) time, O(k) space (Max-Heap) or O(N) avg time (Quickselect)",
-    "expectedEdgeCases": [
-      "Skip Math.sqrt and compare squared distance x*x + y*y directly (exact integer math)",
-      "k equals points.length",
-      "Tied distances at the kth boundary",
-      "Points sitting at the origin (0, 0) or negative coordinates"
-    ],
-    "socraticHints": [
-      "Since square root is strictly increasing for non-negative numbers, do you need floating-point arithmetic to compare distances?",
-      "To maintain only the k smallest distances while streaming N points, should your size-k heap be a min-heap or a max-heap?",
-      "Use a max-heap of size k keyed by x*x + y*y so the farthest point in your top-k set is evicted in O(log k) whenever a closer point arrives."
     ]
   },
   {
@@ -2637,309 +1481,6 @@
     ]
   },
   {
-    "id": "dsa-design-add-and-search-words-data-structure",
-    "title": "Design Add and Search Words Data Structure",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Trie",
-      "DFS",
-      "Design",
-      "String"
-    ],
-    "prompt": "Design a dictionary supporting addWord(word) and search(word), where search patterns may contain dot wildcard characters that match any single lowercase letter.",
-    "constraints": [
-      "1 <= word.length <= 25",
-      "At most 2 or 3 wildcards per search query",
-      "Target O(L) addWord and DFS-backed Trie search"
-    ],
-    "optimalComplexity": "O(L) addWord; O(L) search without wildcards, O(26^W * L) with W wildcards",
-    "expectedEdgeCases": [
-      "Query consisting entirely of dots like \"...\"",
-      "Dot at the very last character (must check isEnd on matched children)",
-      "Word longer or shorter than any dictionary entry",
-      "No words added yet"
-    ],
-    "socraticHints": [
-      "A standard Trie handles exact characters in O(L). What should happen during search when the current pattern character is a dot wildcard?",
-      "When you see a dot, you must branch across all existing non-null children at that Trie node using recursive DFS.",
-      "Return true as soon as any branch reaches index == word.length with node.isEnd == true; otherwise backtrack and return false."
-    ]
-  },
-  {
-    "id": "dsa-word-search-ii",
-    "title": "Word Search II",
-    "category": "DSA",
-    "difficulty": "Hard",
-    "estimatedMinutes": 13,
-    "tags": [
-      "Trie",
-      "Backtracking",
-      "Matrix",
-      "Array"
-    ],
-    "prompt": "Given an M by N board of letters and a list of dictionary words, return all words from the list that can be formed by sequentially adjacent horizontal or vertical cells without reusing a cell within the same word. Explain how combining a Trie with backtracking avoids redundant grid scans.",
-    "constraints": [
-      "1 <= M, N <= 12",
-      "1 <= words.length <= 3 * 10^4",
-      "Target Trie-guided DFS with pruning"
-    ],
-    "optimalComplexity": "O(M * N * 4 * 3^(L-1)) worst-case time with aggressive Trie pruning",
-    "expectedEdgeCases": [
-      "Returning the same word multiple times if it appears in two places on the board (null out node.word after finding)",
-      "One dictionary word is a prefix of another (do NOT stop DFS after recording the shorter word)",
-      "Pruning empty Trie leaves dramatically speeds up repeated searches",
-      "Restoring board[r][c] after backtracking"
-    ],
-    "socraticHints": [
-      "Running Word Search separately for 30,000 words rescans the board repeatedly. What structure lets you search ALL words simultaneously in one pass per starting cell?",
-      "Build a Trie of all target words, storing the full word string at terminal nodes. How do you prevent duplicates and dead-end branches?",
-      "On finding node.word, add it to results and clear node.word; keep recursing for longer words, and prune child links from the Trie once a leaf subtree has no remaining words."
-    ]
-  },
-  {
-    "id": "dsa-subsets",
-    "title": "Subsets",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 8,
-    "tags": [
-      "Backtracking",
-      "Bit Manipulation",
-      "Array"
-    ],
-    "prompt": "Given an integer array of unique elements, return its complete power set (all possible subsets) without duplicates. Walk through the recursion tree and exact time and space complexity.",
-    "constraints": [
-      "1 <= nums.length <= 10",
-      "All elements of nums are unique",
-      "Target O(N * 2^N) time and O(N) recursion stack space"
-    ],
-    "optimalComplexity": "O(N * 2^N) time, O(N) auxiliary stack space (O(N * 2^N) output)",
-    "expectedEdgeCases": [
-      "Empty subset [] must be included",
-      "Deep-copying the current path list when appending to results (not pushing a mutable reference)",
-      "Single-element array produces [[], [x]]",
-      "Total number of subsets is always 2^N"
-    ],
-    "socraticHints": [
-      "For every element in nums, how many binary choices do you have when building a subset?",
-      "At each DFS index, either include nums[i] and recurse on i + 1, or skip nums[i] and recurse on i + 1 (or loop j from start to N - 1).",
-      "Remember to snapshot a copy of the current path when adding to the output, and pop the last element on backtrack so you reuse one buffer."
-    ]
-  },
-  {
-    "id": "dsa-combination-sum",
-    "title": "Combination Sum",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Backtracking",
-      "DFS",
-      "Array"
-    ],
-    "prompt": "Given an array of distinct positive integers and a target integer, return all unique combinations of candidates that sum to target. You may reuse the same candidate unlimited times, and order within a combination does not matter.",
-    "constraints": [
-      "1 <= candidates.length <= 30",
-      "2 <= candidates[i] <= 40; all distinct",
-      "1 <= target <= 40"
-    ],
-    "optimalComplexity": "O(N^(T/M)) time where T = target and M = min(candidates), O(T/M) stack space",
-    "expectedEdgeCases": [
-      "Preventing duplicate permutations like [2, 3] and [3, 2] by enforcing non-decreasing candidate index",
-      "Passing i (not i + 1) when reusing the same candidate",
-      "Early pruning once remaining < 0 (or sorting candidates and breaking when candidates[i] > remaining)",
-      "No combination sums to target (return empty list)"
-    ],
-    "socraticHints": [
-      "How do you allow reusing candidates[i] unlimited times while ensuring you never emit both [2, 2, 3] and [3, 2, 2]?",
-      "Only consider candidates from startIndex onward; when you pick candidates[i], pass i again as the next startIndex.",
-      "Sort candidates first so you can break out of the loop as soon as candidates[i] > remainingTarget, backtracking by popping after each recursive call."
-    ]
-  },
-  {
-    "id": "dsa-permutations",
-    "title": "Permutations",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Backtracking",
-      "DFS",
-      "Array"
-    ],
-    "prompt": "Given an array of distinct integers, return all possible permutations in any order. Discuss both the used-boolean-array approach and in-place swapping.",
-    "constraints": [
-      "1 <= nums.length <= 6",
-      "All integers in nums are unique",
-      "Target O(N * N!) time and O(N) recursion stack space"
-    ],
-    "optimalComplexity": "O(N * N!) time, O(N) aux stack space",
-    "expectedEdgeCases": [
-      "Single-element array returns [[x]]",
-      "Deep-copying the buffer when path.size() == nums.length",
-      "Restoring the swap or used[i] = false on backtrack",
-      "Total permutations is N!"
-    ],
-    "socraticHints": [
-      "Unlike subsets or combinations, order matters here—so at every slot you can pick any element not yet used in the current prefix.",
-      "How can you pick each remaining element in O(1) without even allocating a used boolean array?",
-      "At recursion depth idx, swap nums[idx] with nums[j] for every j from idx to N - 1, recurse on idx + 1, and swap back to restore state."
-    ]
-  },
-  {
-    "id": "dsa-word-search",
-    "title": "Word Search",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Backtracking",
-      "DFS",
-      "Matrix",
-      "Array"
-    ],
-    "prompt": "Given an M by N character board and a target word, return true if the word exists as a 4-directionally connected path of cells without reusing any cell twice.",
-    "constraints": [
-      "1 <= M, N <= 6",
-      "1 <= word.length <= 15",
-      "Target O(M * N * 3^L) time and O(L) stack space"
-    ],
-    "optimalComplexity": "O(M * N * 3^L) time, O(L) stack space",
-    "expectedEdgeCases": [
-      "Word length exceeds M * N (immediately return false)",
-      "1 by 1 board matching single-letter word",
-      "Forgetting to restore board[r][c] on backtrack breaks subsequent paths",
-      "Pruning by checking board character counts (and reversing word if last char is rarer than first)"
-    ],
-    "socraticHints": [
-      "From every cell matching word[0], explore 4 neighbors for word[1], and so on. How do you prevent revisiting a cell in the current path using O(1) extra space?",
-      "Temporarily overwrite board[r][c] with a sentinel like # before recursing, and restore the original character immediately afterward.",
-      "Notice the branching factor after the first cell is at most 3 (not 4) since you cannot step back to your parent cell."
-    ]
-  },
-  {
-    "id": "dsa-n-queens",
-    "title": "N-Queens",
-    "category": "DSA",
-    "difficulty": "Hard",
-    "estimatedMinutes": 12,
-    "tags": [
-      "Backtracking",
-      "HashSet",
-      "Array"
-    ],
-    "prompt": "Place N queens on an N by N chessboard so no two queens attack each other horizontally, vertically, or diagonally. Explain how you test diagonal conflicts in O(1) time during row-by-row backtracking.",
-    "constraints": [
-      "1 <= N <= 9",
-      "Return all distinct valid board placements",
-      "Target O(N!) time with O(1) conflict checks"
-    ],
-    "optimalComplexity": "O(N!) time, O(N) auxiliary space (excluding output boards)",
-    "expectedEdgeCases": [
-      "N = 1 has 1 solution; N = 2 and N = 3 have 0 solutions",
-      "Negative values of (row - col) if indexing an array instead of a HashSet (offset by N - 1)",
-      "Removing col, diag, and antiDiag markers cleanly on backtrack",
-      "Placing exactly one queen per row eliminates row-conflict checks automatically"
-    ],
-    "socraticHints": [
-      "If you place exactly one queen in each row from 0 to N - 1, what three directions still need conflict checks?",
-      "Notice every cell on the same main diagonal shares the exact same (row - col), and every cell on the same anti-diagonal shares (row + col).",
-      "Track occupied cols, diag1 (row - col), and diag2 (row + col) in boolean arrays or sets for O(1) placement checks and instant backtracking."
-    ]
-  },
-  {
-    "id": "dsa-climbing-stairs",
-    "title": "Climbing Stairs",
-    "category": "DSA",
-    "difficulty": "Easy",
-    "estimatedMinutes": 7,
-    "tags": [
-      "Dynamic Programming",
-      "Fibonacci",
-      "Math"
-    ],
-    "prompt": "You are climbing a staircase with N steps and can advance either 1 or 2 steps at a time. Return the total number of distinct ways to reach the top in O(N) time and O(1) space.",
-    "constraints": [
-      "1 <= N <= 45",
-      "Target O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space",
-    "expectedEdgeCases": [
-      "N = 1 returns 1; N = 2 returns 2",
-      "Naive recursion without memoization takes exponential O(2^N) time",
-      "Overflow beyond 32-bit int if N > 45",
-      "Space optimization from O(N) DP array down to two variables"
-    ],
-    "socraticHints": [
-      "To land on step i, what are the only two steps you could have jumped from?",
-      "Since ways(i) = ways(i - 1) + ways(i - 2), do you need to store the entire DP array?",
-      "Track only prev2 and prev1 in O(1) space, updating curr = prev1 + prev2 for each step up to N."
-    ]
-  },
-  {
-    "id": "dsa-house-robber",
-    "title": "House Robber",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 8,
-    "tags": [
-      "Dynamic Programming",
-      "Arrays",
-      "Array"
-    ],
-    "prompt": "You are given an array of non-negative cash amounts in houses along a street, where robbing two adjacent houses triggers an alarm. Return the maximum total money you can rob in O(N) time and O(1) extra space.",
-    "constraints": [
-      "1 <= nums.length <= 1000",
-      "0 <= nums[i] <= 400",
-      "Target O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space",
-    "expectedEdgeCases": [
-      "Single house (return nums[0])",
-      "Two houses (return max(nums[0], nums[1]))",
-      "Skipping TWO adjacent houses in a row can be optimal (e.g. [2, 1, 1, 2] -> 4)",
-      "All zeros in the array"
-    ],
-    "socraticHints": [
-      "Why does simply comparing even-indexed sum versus odd-indexed sum fail on [2, 1, 1, 2]?",
-      "At house i, you choose between robbing it (adding nums[i] to dp[i - 2]) or skipping it (keeping dp[i - 1]).",
-      "Maintain just two rolling variables robPrev2 and robPrev1: next = max(robPrev1, robPrev2 + num), achieving O(N) time and O(1) space."
-    ]
-  },
-  {
-    "id": "dsa-word-break",
-    "title": "Word Break",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Dynamic Programming",
-      "Strings",
-      "HashSet",
-      "Array"
-    ],
-    "prompt": "Given a string s and a dictionary of words, determine whether s can be segmented into a space-separated sequence of one or more dictionary words, where dictionary words may be reused any number of times.",
-    "constraints": [
-      "1 <= s.length <= 300",
-      "1 <= wordDict.length <= 1000; max word length <= 20",
-      "Target O(N * L) time where L is max word length"
-    ],
-    "optimalComplexity": "O(N * L) time (or O(N^2 * L) naive slicing), O(N + dict) space",
-    "expectedEdgeCases": [
-      "Greedy prefix matching fails when a longer or shorter word is needed (e.g. \"catsandog\" or \"aaaaaaa\" with [\"aaa\", \"aaaa\"])",
-      "Empty prefix dp[0] = true base case",
-      "Capping the inner loop at maxWordLen bounds work per index to O(L)",
-      "Dictionary word longer than s"
-    ],
-    "socraticHints": [
-      "Define dp[i] as whether the prefix s[0..i-1] can be validly segmented. What is dp[0]?",
-      "To decide dp[i], what earlier split points j < i do you need to check?",
-      "Put wordDict into a HashSet; dp[i] is true if any j in [max(0, i - maxWordLen), i - 1] has dp[j] == true and s[j..i) in the set."
-    ]
-  },
-  {
     "id": "dsa-longest-increasing-subsequence",
     "title": "Longest Increasing Subsequence",
     "category": "DSA",
@@ -2971,249 +1512,6 @@
     ]
   },
   {
-    "id": "dsa-partition-equal-subset-sum",
-    "title": "Partition Equal Subset Sum",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Dynamic Programming",
-      "0/1 Knapsack",
-      "Array"
-    ],
-    "prompt": "Given an array of positive integers, determine whether it can be partitioned into two subsets with equal total sum. Explain how this reduces to 0/1 Knapsack and how to optimize space to a 1D array.",
-    "constraints": [
-      "1 <= nums.length <= 200",
-      "1 <= nums[i] <= 100",
-      "Target O(N * target) time and O(target) space"
-    ],
-    "optimalComplexity": "O(N * S) time where S = sum/2, O(S) space (1D 0/1 Knapsack)",
-    "expectedEdgeCases": [
-      "Total sum is odd (immediately return false)",
-      "Single element larger than totalSum / 2 (immediately return false)",
-      "Iterating the 1D DP array FORWARD instead of BACKWARD reuses the same element multiple times (bug!)",
-      "Single-element array returns false"
-    ],
-    "socraticHints": [
-      "First check totalSum. If it is odd, can two equal subsets exist? If even, what exact subset sum target are you searching for?",
-      "With a 1D boolean array dp[0..target], why MUST the inner sum loop iterate backward from target down to num?",
-      "Iterating backward ensures dp[s - num] reflects the previous item row (0/1 choice, not unbounded). Return dp[target] early as soon as it becomes true."
-    ]
-  },
-  {
-    "id": "dsa-unique-paths",
-    "title": "Unique Paths",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 8,
-    "tags": [
-      "Dynamic Programming",
-      "Math",
-      "Grid"
-    ],
-    "prompt": "A robot starts at the top-left corner of an M by N grid and can only move either down or right at each step. Return the total number of unique paths to reach the bottom-right corner. Discuss 2D DP, 1D rolling DP, and the O(min(M, N)) combinatorics formula.",
-    "constraints": [
-      "1 <= M, N <= 100",
-      "Answer fits in a 32-bit signed integer",
-      "Target O(M * N) time, O(N) space (or O(min(M, N)) time via combinatorics)"
-    ],
-    "optimalComplexity": "O(min(M, N)) time, O(1) space (Combinatorics) or O(M * N) time, O(N) space (1D DP)",
-    "expectedEdgeCases": [
-      "1 by N or M by 1 grid (always 1 path)",
-      "Overflow when computing factorials naively in combinatorics (compute iteratively multiplying and dividing step by step)",
-      "Top row and left column all have exactly 1 path",
-      "1 by 1 grid returns 1"
-    ],
-    "socraticHints": [
-      "Every path to cell (r, c) arrives from either above (r - 1, c) or left (r, c - 1). How can you collapse the 2D table into a single 1D row?",
-      "In 1D DP initialized to all 1s, updating dp[c] += dp[c - 1] row by row computes every cell in O(N) space.",
-      "Even faster: every path makes exactly (M - 1) down moves and (N - 1) right moves in any order, which is simply C(M + N - 2, M - 1)."
-    ]
-  },
-  {
-    "id": "dsa-longest-common-subsequence",
-    "title": "Longest Common Subsequence",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Dynamic Programming",
-      "Strings",
-      "String"
-    ],
-    "prompt": "Given two strings text1 and text2, return the length of their longest common subsequence (characters do not need to be contiguous, only in relative order). Discuss both the 2D recurrence and rolling-row space optimization.",
-    "constraints": [
-      "1 <= text1.length, text2.length <= 1000",
-      "Lowercase English letters only",
-      "Target O(M * N) time and O(min(M, N)) space"
-    ],
-    "optimalComplexity": "O(M * N) time, O(min(M, N)) space",
-    "expectedEdgeCases": [
-      "No common characters at all (returns 0)",
-      "Identical strings (returns full length)",
-      "Single-character strings",
-      "Preserving diagonal dp[i-1][j-1] before overwriting when using a 1D rolling array"
-    ],
-    "socraticHints": [
-      "Compare text1[i] and text2[j]. What happens to the subproblem when the two characters match versus when they differ?",
-      "When they match, add 1 to dp[i - 1][j - 1]; when they differ, take max(dp[i - 1][j], dp[i][j - 1]).",
-      "Since each row only reads the previous row and left neighbor, keep two rows (or one row plus a prevDiag variable) along the shorter string for O(min(M, N)) space."
-    ]
-  },
-  {
-    "id": "dsa-edit-distance",
-    "title": "Edit Distance",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 12,
-    "tags": [
-      "Dynamic Programming",
-      "Strings",
-      "String"
-    ],
-    "prompt": "Given two strings word1 and word2, return the minimum number of single-character edits—insert, delete, or replace—required to transform word1 into word2.",
-    "constraints": [
-      "0 <= word1.length, word2.length <= 500",
-      "Lowercase English letters only",
-      "Target O(M * N) time and O(min(M, N)) space"
-    ],
-    "optimalComplexity": "O(M * N) time, O(min(M, N)) space (Levenshtein DP)",
-    "expectedEdgeCases": [
-      "One or both strings are empty (cost equals length of the non-empty string)",
-      "Identical strings (0 operations)",
-      "Base cases dp[i][0] = i and dp[0][j] = j",
-      "Mapping insert (i, j-1), delete (i-1, j), and replace (i-1, j-1) correctly"
-    ],
-    "socraticHints": [
-      "Define dp[i][j] as the minimum edits to convert prefix word1[0..i) into word2[0..j). What are the base cases when i == 0 or j == 0?",
-      "If word1[i - 1] == word2[j - 1], no edit is needed so dp[i][j] = dp[i - 1][j - 1]. Otherwise, what three subproblems correspond to insert, delete, and replace?",
-      "Take 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]), and collapse to O(min(M, N)) space using a rolling row plus prevDiag."
-    ]
-  },
-  {
-    "id": "dsa-maximum-subarray",
-    "title": "Maximum Subarray",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 8,
-    "tags": [
-      "Greedy",
-      "Dynamic Programming",
-      "Kadane",
-      "Arrays"
-    ],
-    "prompt": "Given an integer array that can include negative numbers, find the contiguous non-empty subarray with the largest sum and return that sum in O(N) time and O(1) space.",
-    "constraints": [
-      "1 <= nums.length <= 10^5",
-      "-10^4 <= nums[i] <= 10^4",
-      "Target O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Kadane Algorithm)",
-    "expectedEdgeCases": [
-      "All elements are negative (must return the largest single negative number, NOT 0)",
-      "Single-element array",
-      "All positive numbers (entire array sum)",
-      "Resetting currentSum only when currentSum < 0 (or max(num, currentSum + num))"
-    ],
-    "socraticHints": [
-      "As you scan to index i, if the best subarray sum ending at i - 1 is negative, does extending it help or hurt nums[i]?",
-      "Set currSum = max(nums[i], currSum + nums[i]) at every index.",
-      "Initialize both currSum and bestSum to nums[0] (never 0) so all-negative arrays return the exact maximum single element."
-    ]
-  },
-  {
-    "id": "dsa-jump-game",
-    "title": "Jump Game",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 8,
-    "tags": [
-      "Greedy",
-      "Arrays",
-      "Array",
-      "Dynamic Programming"
-    ],
-    "prompt": "Given an array of non-negative integers where each element represents your maximum jump length from that index, determine whether you can reach the last index starting from index 0 in O(N) time and O(1) space.",
-    "constraints": [
-      "1 <= nums.length <= 10^4",
-      "0 <= nums[i] <= 10^5",
-      "Target O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Farthest Reachable Index)",
-    "expectedEdgeCases": [
-      "Single-element array [0] (already at the last index -> true)",
-      "Zero at index 0 when length > 1 (stuck immediately -> false)",
-      "Zero in the middle that can be jumped over versus cannot be jumped over",
-      "Early exit once maxReach >= n - 1"
-    ],
-    "socraticHints": [
-      "Rather than DP over every reachable index, notice that the set of reachable indices always forms a contiguous prefix [0, maxReach].",
-      "As you iterate i from 0 to n - 1, what single check immediately tells you index i is unreachable?",
-      "If i > maxReach return false; otherwise update maxReach = max(maxReach, i + nums[i]) and return true once maxReach >= n - 1."
-    ]
-  },
-  {
-    "id": "dsa-jump-game-ii",
-    "title": "Jump Game II",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Greedy",
-      "BFS",
-      "Arrays",
-      "Array"
-    ],
-    "prompt": "Given an array of jump lengths where reaching the last index is guaranteed, return the minimum number of jumps needed to reach the last index in O(N) time and O(1) space.",
-    "constraints": [
-      "1 <= nums.length <= 10^4",
-      "0 <= nums[i] <= 1000; reaching the end is guaranteed",
-      "Target O(N) time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Implicit Level-Order Greedy)",
-    "expectedEdgeCases": [
-      "Single-element array requires 0 jumps (stop loop at n - 2, NOT n - 1)",
-      "First element already reaches or exceeds the end (1 jump)",
-      "Elements with value 0 inside the current reachable level",
-      "Off-by-one extra jump if looping through index n - 1"
-    ],
-    "socraticHints": [
-      "Think of this as BFS where each jump expands one reachable range [left, right] into the next farthest range.",
-      "Track currentEnd (boundary of the current jump) and farthest (best reach from anywhere in the current level).",
-      "Iterate i from 0 to n - 2 updating farthest = max(farthest, i + nums[i]); whenever i == currentEnd, increment jumps and set currentEnd = farthest."
-    ]
-  },
-  {
-    "id": "dsa-gas-station",
-    "title": "Gas Station",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Greedy",
-      "Arrays",
-      "Array"
-    ],
-    "prompt": "There are N gas stations along a circular route where station i gives gas[i] fuel and traveling to station i + 1 costs cost[i]. Find the unique starting station index that lets you complete the full circuit clockwise, or return -1 if impossible. Aim for O(N) time and O(1) space.",
-    "constraints": [
-      "1 <= N <= 10^5",
-      "0 <= gas[i], cost[i] <= 10^4",
-      "Target O(N) single-pass time and O(1) space"
-    ],
-    "optimalComplexity": "O(N) time, O(1) space (Greedy Start Reset)",
-    "expectedEdgeCases": [
-      "Total gas strictly less than total cost (impossible -> -1)",
-      "Single station with gas[0] >= cost[0] (returns 0)",
-      "Tank drops to exactly 0 at a station (still valid! Only reset when tank < 0)",
-      "Starting station is at the very last index N - 1"
-    ],
-    "socraticHints": [
-      "First, what global condition on sum(gas) vs sum(cost) guarantees a valid starting point exists?",
-      "Suppose you start at station A and run out of fuel trying to reach station B. Why can NO station between A and B be a valid starting point either?",
-      "Maintain totalSurplus and currentTank; whenever currentTank < 0, set start = i + 1 and reset currentTank = 0. Return totalSurplus >= 0 ? start : -1."
-    ]
-  },
-  {
     "id": "dsa-merge-intervals",
     "title": "Merge Intervals",
     "category": "DSA",
@@ -3241,191 +1539,6 @@
       "If you sort all intervals by their start time ascending, how many previously merged intervals do you need to compare the next interval against?",
       "Only the very last interval in your output list! When do two sorted intervals overlap?",
       "If next.start <= last.end, update last.end = max(last.end, next.end); otherwise append next as a new interval."
-    ]
-  },
-  {
-    "id": "dsa-insert-interval",
-    "title": "Insert Interval",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Intervals",
-      "Arrays",
-      "Array"
-    ],
-    "prompt": "Given a list of non-overlapping intervals already sorted by start time and one new interval, insert the new interval into the list, merging any overlaps, in O(N) time without re-sorting.",
-    "constraints": [
-      "0 <= intervals.length <= 10^5",
-      "Existing intervals are sorted and non-overlapping",
-      "Target O(N) time and O(N) output space"
-    ],
-    "optimalComplexity": "O(N) time, O(N) output space (3-Phase Linear Scan)",
-    "expectedEdgeCases": [
-      "Empty existing intervals list (return [newInterval])",
-      "New interval sits strictly before all intervals or strictly after all intervals",
-      "New interval bridges across multiple existing intervals",
-      "New interval touches boundary endpoints exactly (counts as overlap)"
-    ],
-    "socraticHints": [
-      "Divide the scan into three clean phases: intervals ending strictly before newInterval starts, intervals overlapping newInterval, and intervals starting strictly after.",
-      "During the middle overlap phase (interval.start <= newEnd), how do you update newStart and newEnd?",
-      "Push all non-overlapping left intervals, expand newStart = min and newEnd = max across all overlapping intervals, push the merged interval, then append the rest."
-    ]
-  },
-  {
-    "id": "dsa-non-overlapping-intervals",
-    "title": "Non-overlapping Intervals",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Intervals",
-      "Greedy",
-      "Sorting",
-      "Array"
-    ],
-    "prompt": "Given an array of intervals, return the minimum number of intervals you must remove to make the remaining intervals mutually non-overlapping. Touching endpoints like [1, 2] and [2, 3] are considered non-overlapping. Explain why sorting by end time is optimal.",
-    "constraints": [
-      "1 <= intervals.length <= 10^5",
-      "-5 * 10^4 <= start < end <= 5 * 10^4",
-      "Target O(N log N) time and O(1) extra space"
-    ],
-    "optimalComplexity": "O(N log N) time, O(1) aux space (Sort by End Time)",
-    "expectedEdgeCases": [
-      "Touching intervals [1, 2] and [2, 3] do NOT overlap (keep both)",
-      "Duplicate identical intervals",
-      "One very long interval spanning many short non-overlapping intervals (greedy must drop the long one)",
-      "Negative coordinates"
-    ],
-    "socraticHints": [
-      "Removing the minimum number of intervals is identical to keeping the maximum number of non-overlapping intervals.",
-      "When two intervals overlap, which one leaves the most room for future intervals—the one that ends earlier or the one that ends later?",
-      "Sort by end time ascending, keep prevEnd = intervals[0][1], and for each subsequent interval increment removals if start < prevEnd else update prevEnd = end."
-    ]
-  },
-  {
-    "id": "dsa-minimum-number-of-arrows-to-burst-balloons",
-    "title": "Minimum Number of Arrows to Burst Balloons",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 9,
-    "tags": [
-      "Intervals",
-      "Greedy",
-      "Sorting",
-      "Array"
-    ],
-    "prompt": "Balloons are stretched horizontally along the x-axis as intervals [xStart, xEnd]. An arrow shot vertically at coordinate x bursts every balloon where xStart <= x <= xEnd. Find the minimum number of arrows required to burst all balloons.",
-    "constraints": [
-      "1 <= points.length <= 10^5",
-      "-2^31 <= xStart < xEnd <= 2^31 - 1",
-      "Target O(N log N) time and O(1) extra space"
-    ],
-    "optimalComplexity": "O(N log N) time, O(1) aux space (Sort by End Coordinate)",
-    "expectedEdgeCases": [
-      "32-bit integer overflow in comparator if writing (a[1] - b[1]) instead of Integer.compare / < >",
-      "Touching endpoints [1, 2] and [2, 3] CAN be burst by a single arrow at x = 2",
-      "Single balloon returns 1 arrow",
-      "Completely disjoint balloons"
-    ],
-    "socraticHints": [
-      "To burst the balloon that ends earliest along with as many overlapping balloons as possible, at what exact x coordinate should you fire your arrow?",
-      "Fire at the smallest xEnd! Any subsequent balloon with xStart <= arrowX is automatically burst too.",
-      "Sort by xEnd ascending (using safe comparison without subtraction overflow), place arrowX = points[0][1], and fire a new arrow only when points[i][0] > arrowX."
-    ]
-  },
-  {
-    "id": "dsa-insert-delete-getrandom-o1",
-    "title": "Insert Delete GetRandom O(1)",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Design",
-      "HashMap",
-      "Arrays",
-      "Array"
-    ],
-    "prompt": "Design a set data structure supporting insert(val), remove(val), and getRandom()—returning every existing element with uniform probability—all in average O(1) time.",
-    "constraints": [
-      "-2^31 <= val <= 2^31 - 1",
-      "Up to 2 * 10^5 calls across all three methods",
-      "Strict O(1) average time for insert, remove, and getRandom"
-    ],
-    "optimalComplexity": "O(1) average time per operation, O(N) space (Array + Index HashMap)",
-    "expectedEdgeCases": [
-      "Removing the very last element in the array (avoid re-inserting it into the map after swapping with itself)",
-      "Inserting a duplicate value returns false without mutating the array",
-      "Removing a non-existent value returns false",
-      "Updating the moved last element index in the HashMap BEFORE deleting the target key"
-    ],
-    "socraticHints": [
-      "A HashSet gives O(1) insert and remove, but why can it not support uniform O(1) getRandom()? Conversely, an ArrayList supports O(1) random indexing, so why is removing from the middle slow?",
-      "How can you delete an arbitrary index i from an ArrayList in O(1) time if element order does not matter?",
-      "Swap the target element with the last array element, update the swapped element index in the HashMap, pop the last slot, and delete the target key from the HashMap."
-    ]
-  },
-  {
-    "id": "dsa-time-based-key-value-store",
-    "title": "Time Based Key-Value Store",
-    "category": "DSA",
-    "difficulty": "Medium",
-    "estimatedMinutes": 10,
-    "tags": [
-      "Design",
-      "HashMap",
-      "Binary Search",
-      "Hash Table"
-    ],
-    "prompt": "Design a time-based key-value store supporting set(key, value, timestamp) and get(key, timestamp), where get returns the value set for key at the largest timestamp less than or equal to the queried timestamp, or empty string if none exists. Timestamps passed to set are strictly increasing.",
-    "constraints": [
-      "1 <= timestamp <= 10^7; timestamps for set are strictly increasing",
-      "Up to 2 * 10^5 calls to set and get",
-      "Target O(1) set and O(log M) get where M is versions for that key"
-    ],
-    "optimalComplexity": "O(1) set, O(log M) get, O(total sets) space",
-    "expectedEdgeCases": [
-      "Key has never been set (return empty string)",
-      "Query timestamp is strictly smaller than the earliest stored timestamp for that key",
-      "Query timestamp is larger than all stored timestamps (return the latest value)",
-      "Exact timestamp match"
-    ],
-    "socraticHints": [
-      "Because timestamps arrive in strictly increasing order for set, what property does a per-key list of (timestamp, value) pairs automatically have?",
-      "Since the per-key list is already sorted by timestamp, set is just O(1) append—how do you answer get(key, timestamp)?",
-      "Run binary search (upper_bound minus 1) on the key list to find the rightmost entry with storedTimestamp <= queryTimestamp in O(log M) time."
-    ]
-  },
-  {
-    "id": "dsa-lfu-cache",
-    "title": "LFU Cache",
-    "category": "DSA",
-    "difficulty": "Hard",
-    "estimatedMinutes": 14,
-    "tags": [
-      "Design",
-      "HashMap",
-      "Doubly Linked List",
-      "Hash Table"
-    ],
-    "prompt": "Design a Least Frequently Used cache with fixed capacity supporting get(key) and put(key, value) in strict O(1) time. When full, evict the least frequently used key, breaking ties by evicting the least recently used among them.",
-    "constraints": [
-      "0 <= capacity <= 10^4",
-      "Up to 2 * 10^5 calls to get and put",
-      "Strict O(1) average time per get and put"
-    ],
-    "optimalComplexity": "O(1) time per get/put, O(capacity) space (Key Map + Freq-to-DLL Map)",
-    "expectedEdgeCases": [
-      "Capacity equal to 0 (put must no-op immediately, get always returns -1)",
-      "Updating an existing key increments its frequency without triggering eviction",
-      "Updating minFreq when the node leaving the minFreq doubly linked list leaves that bucket empty",
-      "New inserted key always resets minFreq to 1"
-    ],
-    "socraticHints": [
-      "Unlike LRU, a single doubly linked list is not enough because access frequency jumps by 1. What if you maintain one doubly linked list PER frequency count?",
-      "Use two HashMaps—keyToNode and freqToDLL—plus a single integer minFreq tracking the lowest non-empty frequency bucket.",
-      "On access, unlink node from freqToDLL[f], increment minFreq if f == minFreq and that list became empty, and push node to the front of freqToDLL[f + 1]; on eviction, pop the tail of freqToDLL[minFreq]."
     ]
   }
 ]

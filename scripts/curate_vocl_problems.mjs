@@ -1975,6 +1975,41 @@ const CURATED_LEETCODE_SPECS = [
   },
 ];
 
+const ACTIVE_CURATED_SLUGS = new Set([
+  'two-sum',
+  'product-of-array-except-self',
+  'longest-consecutive-sequence',
+  '3sum',
+  'container-with-most-water',
+  'longest-substring-without-repeating-characters',
+  'minimum-window-substring',
+  'search-in-rotated-sorted-array',
+  'daily-temperatures',
+  'largest-rectangle-in-histogram',
+  'linked-list-cycle',
+  'validate-binary-search-tree',
+  'binary-tree-maximum-path-sum',
+  'number-of-islands',
+  'find-median-from-data-stream',
+  'implement-trie-prefix-tree',
+  'longest-increasing-subsequence',
+  'merge-intervals',
+]);
+
+// Balanced featured ordering at the top so evaluators immediately see
+// DSA + System Design + DevOps + CS Fundamentals.
+const FEATURED_ORDER = [
+  'dsa-longest-palindromic-substring',
+  'sd-upi-payment-ledger',
+  'sd-irctc-tatkal-queue',
+  'dsa-lru-cache',
+  'devops-postgres-99-cpu',
+  'cs-dbms-acid-isolation',
+  'sd-swiggy-zomato-rider-tracking',
+  'devops-redis-cache-stampede',
+  'cs-os-deadlocks',
+];
+
 function slugToId(slug) {
   return `dsa-${slug}`;
 }
@@ -2030,14 +2065,17 @@ async function main() {
     }
   }
 
-  const curatedIds = new Set(CURATED_LEETCODE_SPECS.map((s) => slugToId(s.slug)));
+  const allCuratedIds = new Set(CURATED_LEETCODE_SPECS.map((s) => slugToId(s.slug)));
 
-  // Preserve all original non-curated drills (original 32 drills in exact featured order)
-  const baseProblems = existingProblems.filter((p) => !curatedIds.has(p.id));
+  // Preserve all original non-curated drills (original 32: 14 DSA + 6 SD + 6 DevOps + 6 CS)
+  const baseProblems = existingProblems.filter((p) => !allCuratedIds.has(p.id));
   const baseIds = new Set(baseProblems.map((p) => p.id));
 
   const enrichedCurated = [];
   for (const spec of CURATED_LEETCODE_SPECS) {
+    if (!ACTIVE_CURATED_SLUGS.has(spec.slug)) {
+      continue;
+    }
     const id = slugToId(spec.slug);
     if (baseIds.has(id)) {
       console.log(`Skipping "${id}" (already present in base featured drills).`);
@@ -2071,7 +2109,23 @@ async function main() {
     });
   }
 
-  const finalCatalog = [...baseProblems, ...enrichedCurated];
+  // Place balanced featured drills first, then remaining base drills, then the 18 curated DSA classics
+  const combined = [...baseProblems, ...enrichedCurated];
+  const byId = new Map(combined.map((p) => [p.id, p]));
+  const finalCatalog = [];
+  for (const featuredId of FEATURED_ORDER) {
+    const match = byId.get(featuredId);
+    if (match) {
+      finalCatalog.push(match);
+      byId.delete(featuredId);
+    }
+  }
+  for (const p of combined) {
+    if (byId.has(p.id)) {
+      finalCatalog.push(p);
+      byId.delete(p.id);
+    }
+  }
 
   // Validate every single problem in the final catalog
   const seenIds = new Set();
