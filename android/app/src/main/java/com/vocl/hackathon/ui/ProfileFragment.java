@@ -7,7 +7,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -62,12 +61,6 @@ public class ProfileFragment extends Fragment {
         tvSignOutLabel = view.findViewById(R.id.tvSignOutLabel);
         tvProfileBuildMeta = view.findViewById(R.id.tvProfileBuildMeta);
 
-        view.findViewById(R.id.rowClearHistory).setOnClickListener(v -> {
-            LocalHistoryStore.clear(requireContext());
-            Toast.makeText(requireContext(), "Local drill history cleared.", Toast.LENGTH_SHORT).show();
-            render();
-        });
-
         view.findViewById(R.id.btnSignOut).setOnClickListener(v -> handleSignOut());
 
         swipeRefresh.setColorSchemeColors(ContextCompat.getColor(requireContext(), R.color.vocl_green));
@@ -100,8 +93,8 @@ public class ProfileFragment extends Fragment {
         int uniqueCompleted = LocalHistoryStore.bestScoresByProblem(sessions).size();
 
         tvProfileStreakBadge.setText(streak + "d streak");
-        progressDrillsCompleted.setProgress(Math.min(32, uniqueCompleted));
-        tvProfileStatsDetail.setText(sessions.size() + " graded drills · " + uniqueCompleted + "/32 completed");
+        progressDrillsCompleted.setProgress(Math.min(50, uniqueCompleted));
+        tvProfileStatsDetail.setText(sessions.size() + " graded drills · " + uniqueCompleted + "/50 completed");
         tvProfileBuildMeta.setText("Vocl v" + BuildConfig.VERSION_NAME + " · Pocket Mode");
     }
 

@@ -25,6 +25,8 @@ public class AutopsyScorecardActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_autopsy_scorecard);
 
+        findViewById(R.id.btnAutopsyBack).setOnClickListener(v -> finish());
+
         String probJson = getIntent().getStringExtra(EXTRA_PROBLEM_JSON);
         String cardJson = getIntent().getStringExtra(EXTRA_SCORECARD_JSON);
         int durationSec = getIntent().getIntExtra(EXTRA_DURATION_SEC, 0);

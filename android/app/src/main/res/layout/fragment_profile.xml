@@ -125,7 +125,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="6dp"
                     android:layout_marginTop="14dp"
-                    android:max="32"
+                    android:max="50"
                     android:progress="0"
                     android:progressDrawable="@drawable/progress_green" />
 
@@ -190,53 +190,6 @@
                         android:textColor="@color/vocl_text_primary"
                         android:textSize="11.5sp"
                         android:textStyle="bold" />
-                </LinearLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginHorizontal="18dp"
-                    android:background="@color/vocl_border_subtle" />
-
-                <LinearLayout
-                    android:id="@+id/rowClearHistory"
-                    android:layout_width="match_parent"
-                    android:layout_height="64dp"
-                    android:background="?attr/selectableItemBackground"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="18dp">
-
-                    <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_icon_tile">
-
-                        <ImageView
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="Clear History"
-                            android:src="@drawable/ic_nav_grades" />
-                    </FrameLayout>
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="14dp"
-                        android:layout_weight="1"
-                        android:text="Clear Local History"
-                        android:textColor="@color/vocl_text_primary"
-                        android:textSize="15.5sp"
-                        android:textStyle="bold" />
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:contentDescription="Clear"
-                        android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
             </LinearLayout>
 
