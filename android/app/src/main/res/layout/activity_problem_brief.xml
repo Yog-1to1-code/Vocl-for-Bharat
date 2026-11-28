@@ -153,9 +153,9 @@
                         android:ellipsize="end"
                         android:fontFamily="monospace"
                         android:gravity="center"
-                        android:maxLines="1"
+                        android:maxLines="2"
                         android:textColor="@color/vocl_text_primary"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -186,9 +186,9 @@
                         android:ellipsize="end"
                         android:fontFamily="monospace"
                         android:gravity="center"
-                        android:maxLines="1"
+                        android:maxLines="2"
                         android:textColor="@color/vocl_green"
-                        android:textSize="13.5sp"
+                        android:textSize="12.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -219,9 +219,9 @@
                         android:ellipsize="end"
                         android:fontFamily="monospace"
                         android:gravity="center"
-                        android:maxLines="1"
+                        android:maxLines="2"
                         android:textColor="@color/vocl_text_primary"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>

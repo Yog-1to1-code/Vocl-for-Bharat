@@ -1,10 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Award, Download, Headphones, User } from 'lucide-react';
 import { AutopsyScorecard } from './components/AutopsyScorecard';
 import { DrillBrowser } from './components/DrillBrowser';
+import { GradesView } from './components/GradesView';
 import { PocketCallScreen } from './components/PocketCallScreen';
 import { ProblemBrief } from './components/ProblemBrief';
-import { endSession, fetchProblems, startSession } from './lib/api';
+import { ProfileView } from './components/ProfileView';
+import {
+  APK_RELEASE_URL,
+  endSession,
+  fetchProblems,
+  startSession,
+} from './lib/api';
 import { GeminiLiveClient } from './lib/geminiLive';
+import {
+  clearSavedSessions,
+  getStoredJudgeCode,
+  loadSavedSessions,
+  saveCompletedSession,
+  setStoredJudgeCode,
+  type SavedSessionRecord,
+} from './lib/storage';
 import type {
   AutopsyScorecard as ScorecardData,
   LiveSessionState,
@@ -12,13 +28,21 @@ import type {
   StartSessionResponse,
 } from './types';
 
-type Screen = 'browse' | 'brief' | 'call' | 'autopsy';
+type Tab = 'drills' | 'grades' | 'profile';
+type Screen = 'tabs' | 'brief' | 'call' | 'autopsy';
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>('browse');
+  const [activeTab, setActiveTab] = useState<Tab>('drills');
+  const [screen, setScreen] = useState<Screen>('tabs');
+
   const [problems, setProblems] = useState<Problem[]>([]);
   const [loadingProblems, setLoadingProblems] = useState(true);
   const [selectedProblem, setSelectedProblem] = useState<Problem | null>(null);
+
+  const [savedSessions, setSavedSessions] = useState<SavedSessionRecord[]>(() =>
+    loadSavedSessions()
+  );
+  const [judgeCode, setJudgeCode] = useState<string>(() => getStoredJudgeCode());
 
   const [starting, setStarting] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -61,6 +85,13 @@ export function App() {
     setSelectedProblem(problem);
     setError(null);
     setScreen('brief');
+  }, []);
+
+  const handleOpenSavedSession = useCallback((record: SavedSessionRecord) => {
+    setSelectedProblem(record.problem);
+    setScorecard(record.scorecard);
+    setFinalDurationSec(record.durationSec);
+    setScreen('autopsy');
   }, []);
 
   const handleStartSession = useCallback(async () => {
@@ -151,6 +182,15 @@ export function App() {
           clientTelemetry: result.telemetry,
         });
 
+        const updatedHistory = saveCompletedSession({
+          id: sessionMeta.sessionId,
+          problem: selectedProblem,
+          scorecard: graded,
+          durationSec,
+          completedAt: new Date().toISOString(),
+        });
+        setSavedSessions(updatedHistory);
+
         setFinalDurationSec(durationSec);
         setScorecard(graded);
         setScreen('autopsy');
@@ -165,11 +205,22 @@ export function App() {
     [ending, selectedProblem]
   );
 
-  const handleReset = useCallback(() => {
+  const handleBackToDrills = useCallback(() => {
     setScorecard(null);
     setSelectedProblem(null);
     setError(null);
-    setScreen('browse');
+    setActiveTab('drills');
+    setScreen('tabs');
+  }, []);
+
+  const handleSaveJudgeCode = useCallback((code: string) => {
+    setStoredJudgeCode(code);
+    setJudgeCode(code.trim());
+  }, []);
+
+  const handleClearHistory = useCallback(() => {
+    clearSavedSessions();
+    setSavedSessions([]);
   }, []);
 
   if (screen === 'call' && selectedProblem) {
@@ -188,38 +239,151 @@ export function App() {
     );
   }
 
-  if (screen === 'autopsy' && selectedProblem && scorecard) {
-    return (
-      <AutopsyScorecard
-        problem={selectedProblem}
-        scorecard={scorecard}
-        durationSec={finalDurationSec}
-        onTryAnother={handleReset}
-      />
-    );
-  }
-
-  if (screen === 'brief' && selectedProblem) {
-    return (
-      <ProblemBrief
-        problem={selectedProblem}
-        starting={starting}
-        error={error}
-        onBack={() => {
-          setError(null);
-          setScreen('browse');
-        }}
-        onStart={handleStartSession}
-      />
-    );
-  }
-
   return (
-    <DrillBrowser
-      problems={problems}
-      loading={loadingProblems}
-      onSelectProblem={handleSelectProblem}
-    />
+    <div className="app-frame">
+      {screen === 'tabs' && (
+        <nav className="desktop-topbar" aria-label="Primary navigation">
+          <div className="desktop-topbar-inner">
+            <button
+              type="button"
+              className="nav-brand-btn"
+              onClick={() => setActiveTab('drills')}
+            >
+              <span className="brand-mark-sm">
+                <img
+                  src="/vocl-mark.svg"
+                  alt="Vocl"
+                  className="brand-mark-img"
+                />
+              </span>
+              <span className="nav-brand-name">Vocl</span>
+            </button>
+
+            <div className="desktop-segmented" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'drills'}
+                className={`seg-btn ${activeTab === 'drills' ? 'active' : ''}`}
+                onClick={() => setActiveTab('drills')}
+              >
+                <Headphones size={15} />
+                Drills
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'grades'}
+                className={`seg-btn ${activeTab === 'grades' ? 'active' : ''}`}
+                onClick={() => setActiveTab('grades')}
+              >
+                <Award size={15} />
+                Grades
+                {savedSessions.length > 0 && (
+                  <span className="seg-count mono">{savedSessions.length}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'profile'}
+                className={`seg-btn ${activeTab === 'profile' ? 'active' : ''}`}
+                onClick={() => setActiveTab('profile')}
+              >
+                <User size={15} />
+                Profile
+              </button>
+            </div>
+          </div>
+        </nav>
+      )}
+
+      <div className={screen === 'tabs' ? 'tab-body-pad' : ''}>
+        {screen === 'autopsy' && selectedProblem && scorecard ? (
+          <AutopsyScorecard
+            problem={selectedProblem}
+            scorecard={scorecard}
+            durationSec={finalDurationSec}
+            onTryAnother={handleBackToDrills}
+          />
+        ) : screen === 'brief' && selectedProblem ? (
+          <ProblemBrief
+            problem={selectedProblem}
+            starting={starting}
+            error={error}
+            onBack={() => {
+              setError(null);
+              setScreen('tabs');
+            }}
+            onStart={handleStartSession}
+          />
+        ) : activeTab === 'grades' ? (
+          <GradesView
+            sessions={savedSessions}
+            onOpenSession={handleOpenSavedSession}
+            onGoToDrills={() => setActiveTab('drills')}
+          />
+        ) : activeTab === 'profile' ? (
+          <ProfileView
+            sessions={savedSessions}
+            judgeCode={judgeCode}
+            onSaveJudgeCode={handleSaveJudgeCode}
+            onClearHistory={handleClearHistory}
+          />
+        ) : (
+          <DrillBrowser
+            problems={problems}
+            loading={loadingProblems}
+            onSelectProblem={handleSelectProblem}
+          />
+        )}
+      </div>
+
+      {/* Floating Bottom-Right Android APK Capsule (hidden during live call) */}
+      <a
+        href={APK_RELEASE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`floating-apk-pill ${screen === 'tabs' ? 'above-mobile-nav' : ''}`}
+        aria-label="Download Hackathon Android APK for locked-screen Pocket Mode"
+      >
+        <Download size={14} className="floating-apk-icon" />
+        <span>Get Android APK</span>
+      </a>
+
+      {/* Mobile Bottom 3-Tab Navigation Bar */}
+      {screen === 'tabs' && (
+        <nav className="mobile-bottom-nav" aria-label="Bottom navigation">
+          <button
+            type="button"
+            className={`mob-tab ${activeTab === 'drills' ? 'active' : ''}`}
+            onClick={() => setActiveTab('drills')}
+          >
+            <Headphones size={20} />
+            <span className="mob-tab-dot" />
+            <span>Drills</span>
+          </button>
+          <button
+            type="button"
+            className={`mob-tab ${activeTab === 'grades' ? 'active' : ''}`}
+            onClick={() => setActiveTab('grades')}
+          >
+            <Award size={20} />
+            <span className="mob-tab-dot" />
+            <span>Grades</span>
+          </button>
+          <button
+            type="button"
+            className={`mob-tab ${activeTab === 'profile' ? 'active' : ''}`}
+            onClick={() => setActiveTab('profile')}
+          >
+            <User size={20} />
+            <span className="mob-tab-dot" />
+            <span>Profile</span>
+          </button>
+        </nav>
+      )}
+    </div>
   );
 }
 

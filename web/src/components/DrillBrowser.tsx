@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronRight, Search, Smartphone } from 'lucide-react';
-import { APK_RELEASE_URL } from '../lib/api';
+import { ChevronRight, Search } from 'lucide-react';
 import type { Problem, ProblemCategory, ProblemDifficulty } from '../types';
 
 interface DrillBrowserProps {
@@ -50,41 +49,18 @@ export function DrillBrowser({
 
   return (
     <div className="page-shell">
-      <header className="top-header">
-        <div className="brand-row">
-          <div className="brand-mark">
-            <img src="/vocl-mark.svg" alt="Vocl" className="brand-mark-img" />
-          </div>
-          <div>
-            <h1 className="brand-title">Vocl</h1>
-            <p className="brand-subtitle">
-              Hands-Free Socratic Drills · Indian English &amp; Hinglish
-            </p>
-          </div>
+      <header className="view-hero-header">
+        <div>
+          <h1 className="view-title">Interview drills</h1>
+          <p className="view-subtitle">
+            Hands-free Socratic practice · Indian English &amp; Hinglish
+          </p>
         </div>
         <span className="pill-badge mono">
           <span className="live-dot" />
           {problems.length} DRILLS
         </span>
       </header>
-
-      <a
-        href={APK_RELEASE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="apk-banner"
-      >
-        <div className="apk-banner-left">
-          <span className="apk-icon">
-            <Smartphone size={16} />
-          </span>
-          <span>
-            Want locked-screen Pocket Mode?{' '}
-            <strong>Download Hackathon Android APK</strong>
-          </span>
-        </div>
-        <ChevronRight size={16} className="muted-icon" />
-      </a>
 
       <section className="controls-stack" aria-label="Filter drills">
         <div className="search-box">

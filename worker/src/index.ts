@@ -27,23 +27,71 @@ import type {
   ToolRequest,
 } from './types';
 
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
+const BASE_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-Judge-Code',
   'Access-Control-Max-Age': '86400',
 };
 
+function isAllowedOrigin(origin: string, env: Env): boolean {
+  if (
+    origin === 'https://vocl-demo.pages.dev' ||
+    origin === 'http://localhost:5173' ||
+    origin === 'http://127.0.0.1:5173'
+  ) {
+    return true;
+  }
+
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol === 'https:' && parsed.hostname.endsWith('.pages.dev')) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  const configured = env.CORS_ORIGIN?.trim();
+  if (!configured || configured === '*') {
+    return true;
+  }
+
+  const allowedList = configured
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return allowedList.includes(origin);
+}
+
+function getCorsHeaders(request: Request, env: Env): Record<string, string> {
+  const origin = request.headers.get('Origin')?.trim() || '';
+  const configured = env.CORS_ORIGIN?.trim();
+
+  if (origin && isAllowedOrigin(origin, env)) {
+    return {
+      ...BASE_CORS_HEADERS,
+      'Access-Control-Allow-Origin': origin,
+      Vary: 'Origin',
+    };
+  }
+
+  return {
+    ...BASE_CORS_HEADERS,
+    'Access-Control-Allow-Origin': configured && configured !== '*' ? configured.split(',')[0].trim() : '*',
+  };
+}
+
 function jsonResponse(
   body: unknown,
-  status = 200,
+  status: number,
+  corsHeaders: Record<string, string>,
   extraHeaders?: Record<string, string>
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      ...CORS_HEADERS,
+      ...corsHeaders,
       ...extraHeaders,
     },
   });
@@ -82,18 +130,19 @@ function getClientIp(request: Request): string {
 
 async function handleStartSession(
   request: Request,
-  env: Env
+  env: Env,
+  corsHeaders: Record<string, string>
 ): Promise<Response> {
   let body: StartSessionRequest;
   try {
     body = (await request.json()) as StartSessionRequest;
   } catch {
-    return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+    return jsonResponse({ error: 'Invalid JSON request body' }, 400, corsHeaders);
   }
 
   const problem = getProblemById(body.problemId);
   if (!problem) {
-    return jsonResponse({ error: `Unknown problemId: ${body.problemId}` }, 404);
+    return jsonResponse({ error: `Unknown problemId: ${body.problemId}` }, 404, corsHeaders);
   }
 
   const platform: ClientPlatform =
@@ -127,6 +176,7 @@ async function handleStartSession(
           resetAt: quota.resetAt,
         },
         429,
+        corsHeaders,
         { 'Cache-Control': 'no-store' }
       );
     }
@@ -165,35 +215,37 @@ async function handleStartSession(
     audioPath,
   };
 
-  return jsonResponse(payload, 200, { 'Cache-Control': 'no-store' });
+  return jsonResponse(payload, 200, corsHeaders, { 'Cache-Control': 'no-store' });
 }
 
 async function handleToolCall(
   request: Request,
   env: Env,
-  ctx: ExecutionContext
+  ctx: ExecutionContext,
+  corsHeaders: Record<string, string>
 ): Promise<Response> {
   let body: ToolRequest;
   try {
     body = (await request.json()) as ToolRequest;
   } catch {
-    return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+    return jsonResponse({ error: 'Invalid JSON request body' }, 400, corsHeaders);
   }
 
   if (!body.sessionId || !body.problemId || !body.toolName) {
     return jsonResponse(
       { error: 'sessionId, problemId, and toolName are required' },
-      400
+      400,
+      corsHeaders
     );
   }
 
   const problem = getProblemById(body.problemId);
   if (!problem) {
-    return jsonResponse({ error: `Unknown problemId: ${body.problemId}` }, 404);
+    return jsonResponse({ error: `Unknown problemId: ${body.problemId}` }, 404, corsHeaders);
   }
 
   if (body.toolName !== 'evaluate_approach') {
-    return jsonResponse({ error: `Unsupported tool: ${body.toolName}` }, 400);
+    return jsonResponse({ error: `Unsupported tool: ${body.toolName}` }, 400, corsHeaders);
   }
 
   const startedAt = Date.now();
@@ -222,28 +274,29 @@ async function handleToolCall(
     })
   );
 
-  return jsonResponse(verdict, 200, { 'Cache-Control': 'no-store' });
+  return jsonResponse(verdict, 200, corsHeaders, { 'Cache-Control': 'no-store' });
 }
 
 async function handleEndSession(
   request: Request,
   env: Env,
-  ctx: ExecutionContext
+  ctx: ExecutionContext,
+  corsHeaders: Record<string, string>
 ): Promise<Response> {
   let body: EndSessionRequest;
   try {
     body = (await request.json()) as EndSessionRequest;
   } catch {
-    return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+    return jsonResponse({ error: 'Invalid JSON request body' }, 400, corsHeaders);
   }
 
   if (!body.sessionId || !body.problemId) {
-    return jsonResponse({ error: 'sessionId and problemId are required' }, 400);
+    return jsonResponse({ error: 'sessionId and problemId are required' }, 400, corsHeaders);
   }
 
   const problem = getProblemById(body.problemId);
   if (!problem) {
-    return jsonResponse({ error: `Unknown problemId: ${body.problemId}` }, 404);
+    return jsonResponse({ error: `Unknown problemId: ${body.problemId}` }, 404, corsHeaders);
   }
 
   const durationSec = Math.max(0, Math.round(Number(body.durationSec) || 0));
@@ -272,7 +325,7 @@ async function handleEndSession(
     })
   );
 
-  return jsonResponse(scorecard, 200, { 'Cache-Control': 'no-store' });
+  return jsonResponse(scorecard, 200, corsHeaders, { 'Cache-Control': 'no-store' });
 }
 
 export default {
@@ -281,8 +334,10 @@ export default {
     env: Env,
     ctx: ExecutionContext
   ): Promise<Response> {
+    const corsHeaders = getCorsHeaders(request, env);
+
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      return new Response(null, { status: 204, headers: corsHeaders });
     }
 
     const url = new URL(request.url);
@@ -290,37 +345,41 @@ export default {
 
     try {
       if (request.method === 'GET' && pathname === '/health') {
-        return jsonResponse({
-          ok: true,
-          liveModel: getLiveModel(env),
-          evalModel: getEvalModel(env),
-        });
+        return jsonResponse(
+          {
+            ok: true,
+            liveModel: getLiveModel(env),
+            evalModel: getEvalModel(env),
+          },
+          200,
+          corsHeaders
+        );
       }
 
       if (request.method === 'GET' && pathname === '/api/problems') {
-        return jsonResponse(PROBLEMS, 200, {
+        return jsonResponse(PROBLEMS, 200, corsHeaders, {
           'Cache-Control': 'public, max-age=300',
         });
       }
 
       if (request.method === 'POST' && pathname === '/api/session/start') {
-        return await handleStartSession(request, env);
+        return await handleStartSession(request, env, corsHeaders);
       }
 
       if (request.method === 'POST' && pathname === '/api/tool') {
-        return await handleToolCall(request, env, ctx);
+        return await handleToolCall(request, env, ctx, corsHeaders);
       }
 
       if (request.method === 'POST' && pathname === '/api/session/end') {
-        return await handleEndSession(request, env, ctx);
+        return await handleEndSession(request, env, ctx, corsHeaders);
       }
 
-      return jsonResponse({ error: 'Not found' }, 404);
+      return jsonResponse({ error: 'Not found' }, 404, corsHeaders);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Internal server error';
       console.error(`Unhandled Worker error on ${request.method} ${pathname}:`, err);
-      return jsonResponse({ error: message }, 500, {
+      return jsonResponse({ error: message }, 500, corsHeaders, {
         'Cache-Control': 'no-store',
       });
     }

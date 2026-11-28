@@ -24,6 +24,7 @@ export interface Env {
   SUPABASE_SERVICE_ROLE_KEY: string;
   JUDGE_BYPASS_CODE?: string;
   RATE_LIMIT_MAX_PER_HOUR?: string;
+  CORS_ORIGIN?: string;
 }
 
 export interface StartSessionRequest {

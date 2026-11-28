@@ -79,18 +79,12 @@ public class ProblemBriefActivity extends AppCompatActivity {
             diffBadge.setTextColor(ContextCompat.getColor(this, R.color.vocl_amber));
         }
 
-        String inputMetric = !problem.constraints.isEmpty() ? truncate(problem.constraints.get(0), 16) : "Standard";
-        String[] compParts = problem.optimalComplexity.split(",");
-        String targetMetric = compParts.length > 0
-                ? truncate(compParts[0].replaceAll("(?i)\\btime\\b", "").trim(), 14)
-                : "Optimal";
-        String spaceMetric = compParts.length > 1
-                ? truncate(compParts[1].replaceAll("(?i)\\bspace\\b", "").trim(), 12)
-                : "Minimal";
+        String inputMetric = formatInputMetric(problem);
+        String[] targetAndSpace = formatTargetAndSpace(problem);
 
         ((TextView) findViewById(R.id.tvMetricInput)).setText(inputMetric);
-        ((TextView) findViewById(R.id.tvMetricTarget)).setText(targetMetric);
-        ((TextView) findViewById(R.id.tvMetricSpace)).setText(spaceMetric);
+        ((TextView) findViewById(R.id.tvMetricTarget)).setText(targetAndSpace[0]);
+        ((TextView) findViewById(R.id.tvMetricSpace)).setText(targetAndSpace[1]);
 
         ((TextView) findViewById(R.id.tvBriefCategoryTag))
                 .setText("● " + problem.category.toUpperCase(Locale.US));
@@ -138,6 +132,49 @@ public class ProblemBriefActivity extends AppCompatActivity {
         PocketModeForegroundService.startDrill(this, problem);
         startActivity(new Intent(this, LiveInterviewActivity.class));
         finish();
+    }
+
+    private static String formatInputMetric(Models.Problem problem) {
+        if (problem.constraints == null || problem.constraints.isEmpty()) return "Standard";
+        String first = problem.constraints.get(0);
+        if ("DSA".equalsIgnoreCase(problem.category)) {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("<=\\s*([0-9]+\\s*\\*?\\s*10\\^[0-9]+|[0-9,]+[KMB]?)", java.util.regex.Pattern.CASE_INSENSITIVE)
+                    .matcher(first);
+            if (m.find()) {
+                return "N <= " + m.group(1).replaceAll("\\s+", "");
+            }
+        }
+        java.util.regex.Matcher scale = java.util.regex.Pattern
+                .compile("([0-9,.]+\\s*[KMB]?\\s*(?:TPS|RPS|users|riders|writes|rows|connections|ms|sec))", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(first);
+        if (scale.find()) {
+            return scale.group(1).replaceAll("\\s+", " ").trim();
+        }
+        return truncate(first.split(",")[0].trim(), 22);
+    }
+
+    private static String[] formatTargetAndSpace(Models.Problem problem) {
+        String raw = problem.optimalComplexity != null ? problem.optimalComplexity : "";
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("O\\([^;]+?\\)(?=\\s*(?:time|space|,|;|$))", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(raw);
+        List<String> bigOs = new ArrayList<>();
+        while (m.find()) {
+            bigOs.add(m.group().trim());
+        }
+        if (bigOs.size() >= 2) {
+            return new String[]{bigOs.get(0), bigOs.get(1)};
+        } else if (bigOs.size() == 1) {
+            String sp = raw.toLowerCase(Locale.US).contains("o(1)") ? "O(1)" : "O(N)";
+            return new String[]{bigOs.get(0), sp};
+        }
+        String primary = raw.split(";")[0].replaceAll("\\([^)]*\\)", "").trim();
+        String[] parts = primary.split("\\+|->");
+        if (parts.length >= 2) {
+            return new String[]{truncate(parts[0].trim(), 18), truncate(parts[1].trim(), 18)};
+        }
+        return new String[]{truncate(primary.isEmpty() ? "Optimal" : primary, 18), "Trade-offs"};
     }
 
     private static String truncate(String s, int maxLen) {

@@ -17,16 +17,65 @@ interface ProblemBriefProps {
   onStart: () => void;
 }
 
-function extractShortTarget(optimalComplexity: string): {
+function formatInputMetric(problem: Problem): string {
+  const first = problem.constraints[0] || '';
+  if (!first) return 'Standard';
+
+  // Extract concise upper bound for DSA constraints like "1 <= s.length <= 10^4" -> "N <= 10^4"
+  const boundMatch = first.match(/<=\s*([0-9]+\s*\*?\s*10\^[0-9]+|[0-9,]+[KMB]?)/i);
+  if (boundMatch && problem.category === 'DSA') {
+    return `N <= ${boundMatch[1].replace(/\s+/g, '')}`;
+  }
+
+  // Extract concise scale metric for System Design / DevOps (e.g., "50,000 TPS", "2M concurrent", "100M rows")
+  const scaleMatch = first.match(
+    /([0-9,.]+\s*[KMB]?\s*(?:TPS|RPS|users|riders|writes|rows|connections|ms|sec))/i
+  );
+  if (scaleMatch) {
+    return scaleMatch[1].replace(/\s+/g, ' ').trim();
+  }
+
+  if (first.length <= 24) return first;
+  return first.split(',')[0].split('—')[0].trim().slice(0, 26);
+}
+
+function formatTargetAndSpace(problem: Problem): {
   target: string;
   space: string;
 } {
-  const parts = optimalComplexity.split(',');
-  const timePart = parts[0]?.replace(/\btime\b/i, '').trim() || 'Optimal';
-  const spacePart = parts[1]?.replace(/\bspace\b/i, '').trim() || 'Minimal';
+  const raw = problem.optimalComplexity || '';
+  // Remove parenthetical notes and alternative clauses after semicolons
+  const primary = raw.split(';')[0].replace(/\([^)]*\)/g, '').trim();
+
+  // Match Big-O expressions like O(N^2), O(N log k), O(log(min(m, n))), O(1)
+  const bigOs = raw.match(/O\([^;]+?\)(?=\s*(?:time|space|,|;|$))/gi);
+  if (bigOs && bigOs.length >= 2) {
+    return {
+      target: bigOs[0].trim(),
+      space: bigOs[1].trim(),
+    };
+  }
+  if (bigOs && bigOs.length === 1) {
+    return {
+      target: bigOs[0].trim(),
+      space: raw.toLowerCase().includes('o(1)') ? 'O(1)' : 'O(N)',
+    };
+  }
+
+  const plusParts = primary
+    .split(/\+|->/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (plusParts.length >= 2) {
+    return {
+      target: plusParts[0],
+      space: plusParts[1],
+    };
+  }
+
   return {
-    target: timePart.length > 16 ? timePart.slice(0, 16) : timePart,
-    space: spacePart.length > 14 ? spacePart.slice(0, 14) : spacePart,
+    target: primary || 'Optimal',
+    space: problem.category === 'DSA' ? 'Minimal' : 'Trade-offs',
   };
 }
 
@@ -38,8 +87,8 @@ export function ProblemBrief({
   onStart,
 }: ProblemBriefProps) {
   const [hintsOpen, setHintsOpen] = useState(false);
-  const { target, space } = extractShortTarget(problem.optimalComplexity);
-  const inputMetric = problem.constraints[0]?.slice(0, 18) || 'Standard';
+  const inputMetric = formatInputMetric(problem);
+  const { target, space } = formatTargetAndSpace(problem);
 
   return (
     <div className="page-shell brief-shell">
