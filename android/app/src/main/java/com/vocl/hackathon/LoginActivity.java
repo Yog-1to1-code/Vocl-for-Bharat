@@ -3,9 +3,12 @@ package com.vocl.hackathon;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.method.HideReturnsTransformationMethod;
+import android.text.method.PasswordTransformationMethod;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -27,9 +30,11 @@ public class LoginActivity extends AppCompatActivity {
     private Button btnEmailSignUp;
     private EditText etEmail;
     private EditText etPassword;
+    private ImageButton btnTogglePassword;
     private TextView tvAuthError;
     private TextView tvAuthInfo;
     private TextView btnContinueGuest;
+    private boolean isPasswordVisible = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,10 +70,12 @@ public class LoginActivity extends AppCompatActivity {
         btnEmailSignUp = findViewById(R.id.btnEmailSignUp);
         etEmail = findViewById(R.id.etEmail);
         etPassword = findViewById(R.id.etPassword);
+        btnTogglePassword = findViewById(R.id.btnTogglePassword);
         tvAuthError = findViewById(R.id.tvAuthError);
         tvAuthInfo = findViewById(R.id.tvAuthInfo);
         btnContinueGuest = findViewById(R.id.btnContinueGuest);
 
+        btnTogglePassword.setOnClickListener(v -> togglePasswordVisibility());
         btnGoogleSignIn.setOnClickListener(v -> startGoogleOAuth());
         btnEmailSignIn.setOnClickListener(v -> submitEmailAuth(false));
         btnEmailSignUp.setOnClickListener(v -> submitEmailAuth(true));
@@ -76,6 +83,19 @@ public class LoginActivity extends AppCompatActivity {
             AuthSessionStore.saveGuestSession(this);
             openMain();
         });
+    }
+
+    private void togglePasswordVisibility() {
+        isPasswordVisible = !isPasswordVisible;
+        etPassword.setTransformationMethod(isPasswordVisible
+                ? HideReturnsTransformationMethod.getInstance()
+                : PasswordTransformationMethod.getInstance());
+        btnTogglePassword.setImageResource(isPasswordVisible
+                ? R.drawable.ic_eye_off
+                : R.drawable.ic_eye);
+        if (etPassword.getText() != null) {
+            etPassword.setSelection(etPassword.getText().length());
+        }
     }
 
     private void startGoogleOAuth() {
