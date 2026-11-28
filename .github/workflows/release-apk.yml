@@ -65,7 +65,6 @@ jobs:
           echo "api_base_url=$API_URL" >> "$GITHUB_OUTPUT"
 
       - name: Configure release keystore (optional)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -73,13 +72,18 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/vocl-release.jks
-          cat <<EOF > android/keystore.properties
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/vocl-release.jks
+            cat <<EOF > android/keystore.properties
           storeFile=vocl-release.jks
           storePassword=${ANDROID_KEYSTORE_PASSWORD}
           keyAlias=${ANDROID_KEY_ALIAS}
           keyPassword=${ANDROID_KEY_PASSWORD}
           EOF
+            echo "Release keystore configured."
+          else
+            echo "No release keystore secret set; using default signing config."
+          fi
 
       - name: Build Android Release APK
         working-directory: android
