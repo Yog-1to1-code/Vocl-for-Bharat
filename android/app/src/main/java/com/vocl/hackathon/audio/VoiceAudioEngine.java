@@ -36,6 +36,7 @@ public class VoiceAudioEngine {
     private static final int CAPTURE_SAMPLE_RATE = 16000;
     private static final int PLAYBACK_SAMPLE_RATE = 24000;
     private static final int FRAME_BYTES_40MS = 640 * 2; // 640 samples * 2 bytes
+    private static final int PLAYBACK_FRAME_BYTES_40MS = 960 * 2; // 960 samples @ 24kHz * 2 bytes
 
     private final AudioManager audioManager;
     private final CaptureListener captureListener;
@@ -148,15 +149,21 @@ public class VoiceAudioEngine {
 
     public void enqueuePcm24k(byte[] pcmBytes) {
         if (!running.get() || pcmBytes == null || pcmBytes.length == 0) return;
-        if (playbackAmplitudeListener != null) {
-            playbackAmplitudeListener.onPlaybackAmplitude(computeRmsAmplitude(pcmBytes));
-        }
         synchronized (playbackLock) {
             if (audioTrack == null) return;
             if (audioTrack.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
                 audioTrack.play();
             }
-            audioTrack.write(pcmBytes, 0, pcmBytes.length, AudioTrack.WRITE_BLOCKING);
+            // Write in 40ms slices so waveform RMS updates in sync with playback cadence
+            int offset = 0;
+            while (offset < pcmBytes.length && running.get()) {
+                int len = Math.min(PLAYBACK_FRAME_BYTES_40MS, pcmBytes.length - offset);
+                if (playbackAmplitudeListener != null) {
+                    playbackAmplitudeListener.onPlaybackAmplitude(computeRmsAmplitudeSlice(pcmBytes, offset, len));
+                }
+                audioTrack.write(pcmBytes, offset, len, AudioTrack.WRITE_BLOCKING);
+                offset += len;
+            }
         }
     }
 
@@ -280,10 +287,16 @@ public class VoiceAudioEngine {
     }
 
     private static float computeRmsAmplitude(byte[] pcm16Le) {
-        if (pcm16Le.length < 2) return 0f;
+        return computeRmsAmplitudeSlice(pcm16Le, 0, pcm16Le.length);
+    }
+
+    private static float computeRmsAmplitudeSlice(byte[] pcm16Le, int offset, int length) {
+        int end = Math.min(pcm16Le.length, offset + length);
+        int usable = end - offset;
+        if (usable < 2) return 0f;
         double sumSq = 0.0;
-        int sampleCount = pcm16Le.length / 2;
-        for (int i = 0; i + 1 < pcm16Le.length; i += 2) {
+        int sampleCount = usable / 2;
+        for (int i = offset; i + 1 < end; i += 2) {
             int lo = pcm16Le[i] & 0xFF;
             int hi = pcm16Le[i + 1];
             short raw = (short) ((hi << 8) | lo);

@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -59,13 +60,36 @@ public class PocketModeForegroundService extends Service {
         void onSnapshot(Models.PocketSessionSnapshot snapshot);
     }
 
+    public interface AmplitudeListener {
+        void onAmplitude(float amplitude);
+    }
+
     public static final class Store {
         private static final Handler MAIN = new Handler(Looper.getMainLooper());
         private static final Set<SnapshotListener> LISTENERS = new CopyOnWriteArraySet<>();
+        private static final Set<AmplitudeListener> AMPLITUDE_LISTENERS = new CopyOnWriteArraySet<>();
         private static volatile Models.PocketSessionSnapshot current = Models.PocketSessionSnapshot.idle();
+        private static volatile float liveAmplitude = 0f;
+        private static volatile long liveAmplitudeUpdatedAtMs = 0L;
 
         public static Models.PocketSessionSnapshot get() {
             return current;
+        }
+
+        public static float getLiveAmplitude() {
+            Models.PocketSessionSnapshot snap = current;
+            if (snap == null
+                    || snap.state == Models.LiveSessionState.IDLE
+                    || snap.state == Models.LiveSessionState.PAUSED
+                    || snap.state == Models.LiveSessionState.ENDING
+                    || snap.state == Models.LiveSessionState.COMPLETED
+                    || snap.state == Models.LiveSessionState.ERROR) {
+                return 0f;
+            }
+            if (SystemClock.uptimeMillis() - liveAmplitudeUpdatedAtMs > 280L) {
+                return 0f;
+            }
+            return liveAmplitude;
         }
 
         public static void addListener(SnapshotListener listener) {
@@ -77,8 +101,32 @@ public class PocketModeForegroundService extends Service {
             LISTENERS.remove(listener);
         }
 
+        public static void addAmplitudeListener(AmplitudeListener listener) {
+            AMPLITUDE_LISTENERS.add(listener);
+            float level = getLiveAmplitude();
+            MAIN.post(() -> listener.onAmplitude(level));
+        }
+
+        public static void removeAmplitudeListener(AmplitudeListener listener) {
+            AMPLITUDE_LISTENERS.remove(listener);
+        }
+
         public static void reset() {
+            updateLiveAmplitude(0f);
             publish(Models.PocketSessionSnapshot.idle());
+        }
+
+        static void updateLiveAmplitude(float level) {
+            float clamped = Math.max(0f, Math.min(1f, level));
+            liveAmplitude = clamped;
+            liveAmplitudeUpdatedAtMs = SystemClock.uptimeMillis();
+            if (!AMPLITUDE_LISTENERS.isEmpty()) {
+                MAIN.post(() -> {
+                    for (AmplitudeListener l : AMPLITUDE_LISTENERS) {
+                        l.onAmplitude(clamped);
+                    }
+                });
+            }
         }
 
         static void publish(Models.PocketSessionSnapshot next) {
@@ -255,31 +303,17 @@ public class PocketModeForegroundService extends Service {
                                 liveSocket.sendPcm16kChunk(chunk);
                             }
                             Models.PocketSessionSnapshot snap = Store.get();
-                            if (snap.state != Models.LiveSessionState.SPEAKING) {
-                                Store.publish(new Models.PocketSessionSnapshot(
-                                        snap.activeProblem,
-                                        snap.state,
-                                        snap.elapsedSec,
-                                        level,
-                                        snap.muted,
-                                        snap.error,
-                                        snap.scorecard,
-                                        snap.liveCaption
-                                ));
+                            if (!snap.muted
+                                    && snap.state != Models.LiveSessionState.SPEAKING
+                                    && snap.state != Models.LiveSessionState.PAUSED) {
+                                Store.updateLiveAmplitude(level);
                             }
                         },
                         level -> {
                             Models.PocketSessionSnapshot snap = Store.get();
-                            Store.publish(new Models.PocketSessionSnapshot(
-                                    snap.activeProblem,
-                                    snap.state,
-                                    snap.elapsedSec,
-                                    level,
-                                    snap.muted,
-                                    snap.error,
-                                    snap.scorecard,
-                                    snap.liveCaption
-                            ));
+                            if (snap.state != Models.LiveSessionState.PAUSED) {
+                                Store.updateLiveAmplitude(level);
+                            }
                         }
                 );
 
@@ -320,6 +354,7 @@ public class PocketModeForegroundService extends Service {
 
                             @Override
                             public void onInterrupted() {
+                                Store.updateLiveAmplitude(0f);
                                 if (audioEngine != null) {
                                     audioEngine.flushPlayback();
                                 }
@@ -391,6 +426,9 @@ public class PocketModeForegroundService extends Service {
                 }
             }
         }
+        if (nextPaused) {
+            Store.updateLiveAmplitude(0f);
+        }
         Store.publish(new Models.PocketSessionSnapshot(
                 snap.activeProblem,
                 nextPaused ? Models.LiveSessionState.PAUSED : Models.LiveSessionState.LISTENING,
@@ -408,6 +446,9 @@ public class PocketModeForegroundService extends Service {
         boolean nextMuted = !snap.muted;
         if (audioEngine != null) {
             audioEngine.setMuted(nextMuted);
+        }
+        if (nextMuted) {
+            Store.updateLiveAmplitude(0f);
         }
         Store.publish(new Models.PocketSessionSnapshot(
                 snap.activeProblem,

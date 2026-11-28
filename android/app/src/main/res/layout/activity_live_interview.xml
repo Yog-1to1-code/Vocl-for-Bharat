@@ -148,8 +148,8 @@
 
         <com.vocl.hackathon.ui.VoiceOrbView
             android:id="@+id/voiceOrbView"
-            android:layout_width="244dp"
-            android:layout_height="244dp" />
+            android:layout_width="256dp"
+            android:layout_height="256dp" />
 
         <TextView
             android:id="@+id/tvLiveStateCaption"

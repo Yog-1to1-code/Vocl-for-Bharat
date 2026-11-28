@@ -18,7 +18,8 @@ import com.vocl.hackathon.ui.VoiceOrbView;
 import java.util.Locale;
 
 public class LiveInterviewActivity extends AppCompatActivity
-        implements PocketModeForegroundService.SnapshotListener {
+        implements PocketModeForegroundService.SnapshotListener,
+        PocketModeForegroundService.AmplitudeListener {
 
     private TextView tvProblemTitle;
     private TextView tvBriefToggleBadge;
@@ -85,12 +86,21 @@ public class LiveInterviewActivity extends AppCompatActivity
     protected void onStart() {
         super.onStart();
         PocketModeForegroundService.Store.addListener(this);
+        PocketModeForegroundService.Store.addAmplitudeListener(this);
     }
 
     @Override
     protected void onStop() {
+        PocketModeForegroundService.Store.removeAmplitudeListener(this);
         PocketModeForegroundService.Store.removeListener(this);
         super.onStop();
+    }
+
+    @Override
+    public void onAmplitude(float amplitude) {
+        if (voiceOrbView != null) {
+            voiceOrbView.setAmplitude(amplitude);
+        }
     }
 
     @Override
@@ -106,45 +116,53 @@ public class LiveInterviewActivity extends AppCompatActivity
         tvTimer.setText(String.format(Locale.US, "%02d:%02d", mins, secs));
 
         int accentColor;
+        String orbState;
         String caption;
         String subStatus = "IN CONVERSATION";
         switch (snap.state) {
             case LISTENING:
-                accentColor = ContextCompat.getColor(this, R.color.vocl_blue);
+                accentColor = ContextCompat.getColor(this, snap.muted ? R.color.vocl_text_muted : R.color.vocl_green);
+                orbState = snap.muted ? "muted" : "listening";
                 caption = snap.muted ? "MUTED" : "LISTENING";
                 break;
             case SPEAKING:
-                accentColor = ContextCompat.getColor(this, R.color.vocl_green);
-                caption = "AI SPEAKING";
+                accentColor = ContextCompat.getColor(this, R.color.vocl_blue_soft);
+                orbState = "speaking";
+                caption = "INTERVIEWER SPEAKING";
                 break;
             case ANALYZING:
                 accentColor = ContextCompat.getColor(this, R.color.vocl_amber);
+                orbState = "analyzing";
                 caption = "ANALYZING APPROACH";
                 break;
             case PAUSED:
                 accentColor = ContextCompat.getColor(this, R.color.vocl_amber);
+                orbState = "paused";
                 caption = "PAUSED";
                 subStatus = "SESSION PAUSED";
                 break;
             case ENDING:
                 accentColor = ContextCompat.getColor(this, R.color.vocl_amber);
+                orbState = "analyzing";
                 caption = "GRADING YOUR DRILL...";
                 subStatus = "BUILDING AUTOPSY";
                 break;
             case ERROR:
                 accentColor = ContextCompat.getColor(this, R.color.vocl_red);
+                orbState = "error";
                 caption = "CONNECTION ISSUE";
                 subStatus = "RECONNECTING";
                 break;
             default:
                 accentColor = ContextCompat.getColor(this, R.color.vocl_blue_soft);
+                orbState = "connecting";
                 caption = "CONNECTING";
                 subStatus = "INITIALIZING AUDIO";
                 break;
         }
 
-        voiceOrbView.setAccentColor(accentColor);
-        voiceOrbView.setAmplitude(snap.amplitude);
+        voiceOrbView.setOrbState(orbState);
+        voiceOrbView.setAmplitude(PocketModeForegroundService.Store.getLiveAmplitude());
         tvStateCaption.setTextColor(accentColor);
         tvStateCaption.setText(caption);
         tvSubStatus.setText(subStatus);
