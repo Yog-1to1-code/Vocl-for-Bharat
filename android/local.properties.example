@@ -1,5 +1,16 @@
-# Copy to `local.properties` (gitignored).
-# Point API_BASE_URL to your deployed Cloudflare Worker URL (or local LAN IP for dev).
+# Copy to `android/local.properties` (gitignored — NEVER commit `local.properties`).
+
+# Local Android SDK path (auto-populated by Android Studio on your machine)
+sdk.dir=/Users/your-username/Library/Android/sdk
+
+# Deployed Cloudflare Worker URL (or http://10.0.2.2:8787 for Android Emulator -> local Wrangler)
 API_BASE_URL=https://vocl-hackathon-worker.your-subdomain.workers.dev
-# Optional judge bypass code (matches JUDGE_BYPASS_CODE secret in Cloudflare Worker)
-JUDGE_CODE=
+
+# Optional: Judge bypass code matching Worker's JUDGE_BYPASS_CODE secret (leave blank for public APK)
+JUDGE_BYPASS_CODE=
+
+# Optional: Release APK signing keystore (used by `./gradlew assembleRelease`)
+# RELEASE_STORE_FILE=vocl-release.jks
+# RELEASE_STORE_PASSWORD=your_store_password
+# RELEASE_KEY_ALIAS=vocl-hackathon
+# RELEASE_KEY_PASSWORD=your_key_password

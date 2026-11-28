@@ -17,8 +17,23 @@ if (keystorePropsFile.exists()) {
 def apiBaseUrl = (project.findProperty('API_BASE_URL')
         ?: localProps.getProperty('API_BASE_URL')
         ?: 'http://10.0.2.2:8787').toString().trim()
-def judgeCode = (project.findProperty('JUDGE_CODE')
+def judgeCode = (project.findProperty('JUDGE_BYPASS_CODE')
+        ?: localProps.getProperty('JUDGE_BYPASS_CODE')
+        ?: project.findProperty('JUDGE_CODE')
         ?: localProps.getProperty('JUDGE_CODE')
+        ?: '').toString().trim()
+
+def releaseStoreFile = (localProps.getProperty('RELEASE_STORE_FILE')
+        ?: keystoreProps.getProperty('storeFile')
+        ?: '').toString().trim()
+def releaseStorePassword = (localProps.getProperty('RELEASE_STORE_PASSWORD')
+        ?: keystoreProps.getProperty('storePassword')
+        ?: '').toString().trim()
+def releaseKeyAlias = (localProps.getProperty('RELEASE_KEY_ALIAS')
+        ?: keystoreProps.getProperty('keyAlias')
+        ?: '').toString().trim()
+def releaseKeyPassword = (localProps.getProperty('RELEASE_KEY_PASSWORD')
+        ?: keystoreProps.getProperty('keyPassword')
         ?: '').toString().trim()
 
 android {
@@ -37,12 +52,12 @@ android {
     }
 
     signingConfigs {
-        if (keystoreProps.containsKey('storeFile')) {
+        if (!releaseStoreFile.isEmpty()) {
             release {
-                storeFile rootProject.file(keystoreProps.getProperty('storeFile'))
-                storePassword keystoreProps.getProperty('storePassword')
-                keyAlias keystoreProps.getProperty('keyAlias')
-                keyPassword keystoreProps.getProperty('keyPassword')
+                storeFile rootProject.file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
             }
         }
     }

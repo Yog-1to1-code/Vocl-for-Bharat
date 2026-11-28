@@ -1,8 +1,19 @@
-# Copy to `.dev.vars` for local `wrangler dev`. NEVER commit `.dev.vars`.
+# Copy to `worker/.dev.vars` for local `npm run dev` (Wrangler). NEVER commit `.dev.vars`.
+# For production, upload secrets with `npx wrangler secret put <KEY>`.
+
+# Required: Google AI Studio / Gemini API key (used to mint v1beta ephemeral tokens + eval calls)
 GEMINI_API_KEY=your_gemini_api_key_here
+
+# Model overrides (defaults also live in wrangler.toml)
 GEMINI_LIVE_MODEL=gemini-3.8-live
 GEMINI_EVAL_MODEL=gemini-3.5-flash-lite
+
+# Required: Supabase project URL & Service Role key (from Project Settings -> API)
 SUPABASE_URL=https://your-project-ref.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key_here
+
+# Optional: Judge bypass code (?judge=SCALER2026 or X-Judge-Code header) to skip per-IP rate limit
 JUDGE_BYPASS_CODE=SCALER2026
+
+# Optional: Max sessions per IP per hour (default: 5)
 RATE_LIMIT_MAX_PER_HOUR=5
