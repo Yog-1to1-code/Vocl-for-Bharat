@@ -440,60 +440,62 @@ export class GeminiLiveClient {
     }
   }
 
-  private async handleToolCalls(
+  /**
+   * Non-blocking tool call handler: fires relay asynchronously so mic streaming
+   * and AI audio playback continue uninterrupted. Sends toolResponse with
+   * scheduling: "WHEN_IDLE" so Gemini weaves the verdict into its next natural pause.
+   * Falls back after 6 seconds if relay hasn't resolved.
+   */
+  private handleToolCalls(
     calls: Array<{ id: string; name: string; args?: Record<string, unknown> }>
-  ): Promise<void> {
-    this.isAnalyzing = true;
-    if (!this.isPaused) {
-      this.callbacks.onStateChange('analyzing');
-    }
-
-    const functionResponses: Array<{
-      id: string;
-      name: string;
-      response: Record<string, unknown>;
-    }> = [];
+  ): void {
+    // Do NOT set isAnalyzing or change state — keep conversation flowing
 
     for (const call of calls) {
       this.telemetry.toolCallCount += 1;
-      try {
-        const verdict = await relayToolCall({
-          sessionId: this.session.sessionId,
-          problemId: this.session.problem.id,
-          toolName: call.name,
-          args: call.args ?? {},
-        });
-        functionResponses.push({
-          id: call.id,
-          name: call.name,
-          response: { output: verdict },
-        });
-      } catch (err) {
-        console.warn('Tool relay failed; returning fallback response:', err);
-        functionResponses.push({
-          id: call.id,
-          name: call.name,
-          response: { status: 'unavailable' },
-        });
-      }
-    }
 
-    if (!this.closed && this.ws?.readyState === WebSocket.OPEN) {
-      this.sendJson({
-        toolResponse: { functionResponses },
-      });
-    }
+      let resolved = false;
+      const timer = window.setTimeout(() => {
+        if (resolved || this.closed) return;
+        resolved = true;
+        // Timeout fallback — send neutral response so Gemini isn't stuck waiting
+        this.sendToolResponse(call.id, call.name, { status: 'timeout' });
+      }, 6000);
 
-    this.isAnalyzing = false;
-    if (!this.closed) {
-      this.callbacks.onStateChange(
-        this.isPaused
-          ? 'paused'
-          : this.isModelSpeaking
-            ? 'speaking'
-            : 'listening'
-      );
+      relayToolCall({
+        sessionId: this.session.sessionId,
+        problemId: this.session.problem.id,
+        toolName: call.name,
+        args: call.args ?? {},
+      })
+        .then((verdict) => {
+          if (resolved || this.closed) return;
+          resolved = true;
+          window.clearTimeout(timer);
+          this.sendToolResponse(call.id, call.name, { output: verdict });
+        })
+        .catch((err) => {
+          if (resolved || this.closed) return;
+          resolved = true;
+          window.clearTimeout(timer);
+          console.warn('Tool relay failed; returning fallback response:', err);
+          this.sendToolResponse(call.id, call.name, { status: 'unavailable' });
+        });
     }
+  }
+
+  private sendToolResponse(
+    id: string,
+    name: string,
+    response: Record<string, unknown>
+  ): void {
+    if (this.closed || this.ws?.readyState !== WebSocket.OPEN) return;
+    this.sendJson({
+      toolResponse: {
+        functionResponses: [{ id, name, response }],
+        scheduling: 'WHEN_IDLE',
+      },
+    });
   }
 
   private enqueuePcm24k(base64Pcm: string): void {

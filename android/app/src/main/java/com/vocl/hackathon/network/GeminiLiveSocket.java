@@ -349,27 +349,46 @@ public class GeminiLiveSocket {
         } catch (Exception ignored) {}
     }
 
+    /**
+     * Non-blocking tool call handler: fires relay asynchronously so mic streaming
+     * and AI audio playback continue uninterrupted. Sends toolResponse with
+     * scheduling: "WHEN_IDLE" so Gemini weaves the verdict at a natural pause.
+     * Falls back after 6 seconds if relay hasn't resolved.
+     */
     private void handleToolCalls(JSONArray calls) {
-        analyzing.set(true);
-        listener.onStateChange(Models.LiveSessionState.ANALYZING);
+        // Do NOT set analyzing or change state — keep conversation flowing
 
-        ioExecutor.execute(() -> {
-            JSONArray responses = new JSONArray();
-            for (int i = 0; i < calls.length(); i++) {
-                JSONObject call = calls.optJSONObject(i);
-                if (call == null) continue;
-                String callId = call.optString("id", "");
-                String callName = call.optString("name", "");
-                JSONObject callArgs = call.optJSONObject("args");
-                if (callId.isEmpty() || callName.isEmpty()) continue;
+        for (int i = 0; i < calls.length(); i++) {
+            JSONObject call = calls.optJSONObject(i);
+            if (call == null) continue;
+            String callId = call.optString("id", "");
+            String callName = call.optString("name", "");
+            JSONObject callArgs = call.optJSONObject("args");
+            if (callId.isEmpty() || callName.isEmpty()) continue;
 
-                toolCallCount.incrementAndGet();
+            toolCallCount.incrementAndGet();
+            final String fCallId = callId;
+            final String fCallName = callName;
+            final AtomicBoolean resolved = new AtomicBoolean(false);
+
+            // 6-second timeout fallback
+            android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+            mainHandler.postDelayed(() -> {
+                if (resolved.compareAndSet(false, true)) {
+                    try {
+                        JSONObject timeoutResp = new JSONObject().put("status", "timeout");
+                        sendToolResponse(fCallId, fCallName, timeoutResp);
+                    } catch (Exception ignored) {}
+                }
+            }, 6000);
+
+            ioExecutor.execute(() -> {
                 JSONObject respWrapper = new JSONObject();
                 try {
                     JSONObject verdict = WorkerApiClient.relayToolCall(
                             session.sessionId,
                             session.problem.id,
-                            callName,
+                            fCallName,
                             callArgs
                     );
                     respWrapper.put("output", verdict);
@@ -380,28 +399,30 @@ public class GeminiLiveSocket {
                     } catch (Exception ignored) {}
                 }
 
-                try {
-                    JSONObject item = new JSONObject();
-                    item.put("id", callId);
-                    item.put("name", callName);
-                    item.put("response", respWrapper);
-                    responses.put(item);
-                } catch (Exception ignored) {}
-            }
+                if (resolved.compareAndSet(false, true)) {
+                    mainHandler.removeCallbacksAndMessages(null);
+                    sendToolResponse(fCallId, fCallName, respWrapper);
+                }
+            });
+        }
+    }
 
-            if (!closed.get() && webSocket != null) {
-                try {
-                    JSONObject toolResp = new JSONObject();
-                    toolResp.put("toolResponse", new JSONObject().put("functionResponses", responses));
-                    webSocket.send(toolResp.toString());
-                } catch (Exception ignored) {}
-            }
+    private void sendToolResponse(String id, String name, JSONObject response) {
+        if (closed.get() || webSocket == null) return;
+        try {
+            JSONObject item = new JSONObject();
+            item.put("id", id);
+            item.put("name", name);
+            item.put("response", response);
 
-            analyzing.set(false);
-            if (!closed.get()) {
-                listener.onStateChange(Models.LiveSessionState.LISTENING);
-            }
-        });
+            JSONObject inner = new JSONObject();
+            inner.put("functionResponses", new JSONArray().put(item));
+            inner.put("scheduling", "WHEN_IDLE");
+
+            JSONObject root = new JSONObject();
+            root.put("toolResponse", inner);
+            webSocket.send(root.toString());
+        } catch (Exception ignored) {}
     }
 
     private void updateLiveCaption(String chunk) {

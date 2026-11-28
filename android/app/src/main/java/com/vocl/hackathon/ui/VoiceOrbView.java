@@ -60,13 +60,20 @@ public class VoiceOrbView extends View {
 
     public void setAmplitude(float amp) {
         this.targetAmplitude = Math.max(0f, Math.min(1f, amp));
-        this.smoothAmplitude = smoothAmplitude * 0.65f + targetAmplitude * 0.35f;
-        invalidate();
+        // Drive 60fps animation loop only while amplitude is non-zero
+        if (targetAmplitude > 0.001f || smoothAmplitude > 0.001f) {
+            postInvalidateOnAnimation();
+        } else {
+            invalidate();
+        }
     }
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
+        // Smooth exponential interpolation toward target (60fps-friendly)
+        smoothAmplitude = smoothAmplitude * 0.65f + targetAmplitude * 0.35f;
+
         float cx = getWidth() / 2f;
         float cy = getHeight() / 2f;
         float minDim = Math.min(getWidth(), getHeight());
@@ -86,6 +93,11 @@ public class VoiceOrbView extends View {
         canvas.drawCircle(cx, cy, midRadius, midRingPaint);
         canvas.drawCircle(cx, cy, coreRadius, coreFillPaint);
         canvas.drawCircle(cx, cy, coreRadius, coreStrokePaint);
+
+        // Keep animating toward target while there's visible movement
+        if (Math.abs(smoothAmplitude - targetAmplitude) > 0.001f || targetAmplitude > 0.001f) {
+            postInvalidateOnAnimation();
+        }
     }
 
     private static int withAlpha(int color, int alpha) {

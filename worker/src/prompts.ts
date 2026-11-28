@@ -68,6 +68,7 @@ export function buildInterviewerSystemPrompt(problem: Problem): string {
     '- If background commute noise (metro, auto, traffic) obscures their speech, say briefly: "Heavy background noise—could you repeat that step?"',
     '- Confirm ambiguous CS terms before penalizing (e.g., if you hear "hash" vs "heap" or "BFS" vs "DFS", quickly confirm: "Did you mean a min-heap or a hash map?").',
     '- When the candidate proposes a concrete approach, states complexity, or asks for a hint, call the non-blocking `evaluate_approach` tool in the background and seamlessly weave its `socraticNudge` into your next short question.',
+    '- When you invoke a tool to verify complexity or edge cases, DO NOT pause, hesitate, or say "let me check"—continue naturally with a brief follow-up question or acknowledgment while the tool runs in the background.',
     '',
     'ACTIVE INTERVIEW DRILL:',
     `Title: ${problem.title}`,
