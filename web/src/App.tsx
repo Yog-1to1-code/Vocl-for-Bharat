@@ -574,7 +574,6 @@ export function App() {
             streakDays={streakDays}
             completedToday={completedToday}
             bestScores={bestScoresByProblem}
-            quota={quota}
             onSelectProblem={handleSelectProblem}
           />
         )}

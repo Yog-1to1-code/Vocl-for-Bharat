@@ -6,7 +6,6 @@ import {
   Clock,
   Loader2,
   Mic,
-  Radio,
   ShieldAlert,
 } from 'lucide-react';
 import type { Problem } from '../types';
@@ -73,6 +72,10 @@ function formatTargetAndSpace(problem: Problem): {
   };
 }
 
+function isShortBigO(value: string): boolean {
+  return /^O\([^)]{1,24}\)$/i.test(value.trim());
+}
+
 export function ProblemBrief({
   problem,
   starting,
@@ -132,13 +135,10 @@ export function ProblemBrief({
                 {problem.constraints.length} items
               </span>
             </div>
-            <div className="inner-code-box mono">
+            <div className="inner-code-box">
               {problem.constraints.map((c) => (
                 <div key={c}>• {c}</div>
               ))}
-            </div>
-            <div className="optimal-ref mono">
-              Optimal Reference: {problem.optimalComplexity}
             </div>
           </section>
 
@@ -182,23 +182,27 @@ export function ProblemBrief({
             <div className="brief-spec-stack">
               <div className="spec-row-card">
                 <span className="metric-label">INPUT SCALE</span>
-                <span className="spec-val mono">{inputMetric}</span>
+                <span
+                  className={`spec-val ${isShortBigO(inputMetric) ? 'mono' : ''}`}
+                >
+                  {inputMetric}
+                </span>
               </div>
               <div className="spec-row-card spec-row-green">
                 <span className="metric-label">TARGET COMPLEXITY</span>
-                <span className="spec-val mono">{target}</span>
+                <span
+                  className={`spec-val ${isShortBigO(target) ? 'mono' : ''}`}
+                >
+                  {target}
+                </span>
               </div>
               <div className="spec-row-card">
                 <span className="metric-label">SPACE / FOCUS</span>
-                <span className="spec-val mono">{space}</span>
-              </div>
-            </div>
-
-            <div className="mic-ready-pill">
-              <Radio size={15} className="tone-good" />
-              <div>
-                <strong>Voice-First Socratic Mode</strong>
-                <span>English &amp; Hinglish · Instant barge-in enabled</span>
+                <span
+                  className={`spec-val ${isShortBigO(space) ? 'mono' : ''}`}
+                >
+                  {space}
+                </span>
               </div>
             </div>
 

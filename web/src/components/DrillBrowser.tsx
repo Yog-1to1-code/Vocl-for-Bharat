@@ -4,7 +4,6 @@ import type {
   Problem,
   ProblemCategory,
   ProblemDifficulty,
-  QuotaStatus,
 } from '../types';
 
 interface DrillBrowserProps {
@@ -13,7 +12,6 @@ interface DrillBrowserProps {
   streakDays: number;
   completedToday: boolean;
   bestScores: Record<string, number>;
-  quota: QuotaStatus | null;
   onSelectProblem: (problem: Problem) => void;
 }
 
@@ -47,7 +45,6 @@ export function DrillBrowser({
   streakDays,
   completedToday,
   bestScores,
-  quota,
   onSelectProblem,
 }: DrillBrowserProps) {
   const [query, setQuery] = useState('');
@@ -134,15 +131,6 @@ export function DrillBrowser({
         </div>
 
         <div className="drill-meta-strip">
-          {quota && (
-            <span className="pill-badge mono">
-              {quota.isUnlimited
-                ? 'Unlimited'
-                : quota.remainingSeconds !== null && quota.remainingSeconds <= 0
-                  ? '0m left today'
-                  : `${Math.ceil((quota.remainingSeconds ?? 900) / 60)}m left today`}
-            </span>
-          )}
           <div
             className={`streak-pill ${
               streakDays > 0 ? 'streak-active' : 'streak-idle'
