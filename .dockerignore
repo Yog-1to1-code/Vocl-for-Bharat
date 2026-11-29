@@ -1,0 +1,12 @@
+.git
+.gemini
+**/node_modules
+android
+worker
+supabase
+scripts
+tests
+web/dist
+.env
+.env.*
+!.env.example
