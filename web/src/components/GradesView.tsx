@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import { ChevronRight, Clock } from 'lucide-react';
 import type { SavedSessionRecord } from '../lib/storage';
 
@@ -26,16 +27,34 @@ function formatDate(iso: string): string {
   }
 }
 
+function formatShortDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'short',
+    });
+  } catch {
+    return '';
+  }
+}
+
 function scoreColorClass(score: number): string {
-  if (score >= 7) return 'tone-good';
-  if (score >= 4) return 'tone-warn';
+  if (score >= 7.5) return 'tone-good';
+  if (score >= 5) return 'tone-warn';
   return 'tone-bad';
 }
 
-function barFillClass(score: number): string {
-  if (score >= 7) return 'bar-good';
-  if (score >= 4) return 'bar-warn';
-  return 'bar-bad';
+function scoreStrokeColor(score: number): string {
+  if (score >= 7.5) return '#28D763';
+  if (score >= 5) return '#F5A623';
+  return '#FF5C5C';
+}
+
+interface ChartPoint {
+  record: SavedSessionRecord;
+  x: number;
+  y: number;
+  score: number;
 }
 
 export function GradesView({
@@ -43,22 +62,103 @@ export function GradesView({
   onOpenSession,
   onGoToDrills,
 }: GradesViewProps) {
-  const avgScore =
-    sessions.length > 0
-      ? Math.round(
-          (sessions.reduce((acc, s) => acc + s.scorecard.overallScore, 0) /
-            sessions.length) *
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  const avgScore = useMemo(() => {
+    if (sessions.length === 0) return 0;
+    const sum = sessions.reduce((acc, s) => acc + s.scorecard.overallScore, 0);
+    return Math.round((sum / sessions.length) * 10) / 10;
+  }, [sessions]);
+
+  const bestScore = useMemo(() => {
+    if (sessions.length === 0) return 0;
+    return Math.max(...sessions.map((s) => s.scorecard.overallScore));
+  }, [sessions]);
+
+  const totalMin = useMemo(
+    () =>
+      Math.round(
+        (sessions.reduce((acc, s) => acc + s.durationSec, 0) / 60) * 10
+      ) / 10,
+    [sessions]
+  );
+
+  // Chronological last 12 sessions for the SVG Line + Gradient Area Chart
+  const trendSessions = useMemo(
+    () => [...sessions].slice(0, 12).reverse(),
+    [sessions]
+  );
+
+  const rubricAverages = useMemo(() => {
+    const dims: Array<{
+      key:
+        | 'correctnessScore'
+        | 'complexityScore'
+        | 'edgeCasesScore'
+        | 'communicationScore';
+      label: string;
+    }> = [
+      { key: 'correctnessScore', label: 'Problem & Approach' },
+      { key: 'complexityScore', label: 'Complexity Rigor' },
+      { key: 'edgeCasesScore', label: 'Edge-Case Coverage' },
+      { key: 'communicationScore', label: 'Communication' },
+    ];
+
+    return dims.map((dim) => {
+      const valid = sessions
+        .map((s) => s.scorecard[dim.key])
+        .filter((v): v is number => typeof v === 'number' && !Number.isNaN(v));
+      const avg =
+        valid.length > 0
+          ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) /
             10
-        ) / 10
-      : 0;
+          : 0;
+      return {
+        label: dim.label,
+        avg,
+        pct: Math.max(0, Math.min(100, Math.round((avg / 10) * 100))),
+      };
+    });
+  }, [sessions]);
 
-  const totalMin =
-    Math.round(
-      (sessions.reduce((acc, s) => acc + s.durationSec, 0) / 60) * 10
-    ) / 10;
+  // SVG chart geometry
+  const chartW = 640;
+  const chartH = 220;
+  const padL = 36;
+  const padR = 18;
+  const padT = 18;
+  const padB = 30;
+  const plotW = chartW - padL - padR;
+  const plotH = chartH - padT - padB;
 
-  // Chronological last 10 sessions for the minimal score trend sparkline
-  const trendSessions = [...sessions].slice(0, 10).reverse();
+  const points: ChartPoint[] = useMemo(() => {
+    const n = trendSessions.length;
+    if (n === 0) return [];
+    return trendSessions.map((record, i) => {
+      const score = Math.max(0, Math.min(10, record.scorecard.overallScore));
+      const x = n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+      const y = padT + (1 - score / 10) * plotH;
+      return { record, x, y, score };
+    });
+  }, [trendSessions, plotW, plotH]);
+
+  const linePath = useMemo(() => {
+    if (points.length === 0) return '';
+    return points
+      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join(' ');
+  }, [points]);
+
+  const areaPath = useMemo(() => {
+    if (points.length < 2) return '';
+    const bottomY = padT + plotH;
+    const first = points[0];
+    const last = points[points.length - 1];
+    return `${linePath} L ${last.x.toFixed(1)} ${bottomY} L ${first.x.toFixed(1)} ${bottomY} Z`;
+  }, [linePath, points, plotH]);
+
+  const avgY = padT + (1 - Math.max(0, Math.min(10, avgScore)) / 10) * plotH;
+  const activePoint = hoveredIdx !== null ? points[hoveredIdx] ?? null : null;
 
   return (
     <div className="workspace-container">
@@ -89,7 +189,7 @@ export function GradesView({
         </section>
       ) : (
         <>
-          <section className="kpi-grid">
+          <section className="kpi-grid kpi-grid-4">
             <div className="kpi-card">
               <span className="section-label">TOTAL DRILLS</span>
               <span className="kpi-value">{sessions.length}</span>
@@ -101,51 +201,235 @@ export function GradesView({
               </span>
             </div>
             <div className="kpi-card">
+              <span className="section-label">BEST SCORE</span>
+              <span className={`kpi-value ${scoreColorClass(bestScore)}`}>
+                {bestScore}/10
+              </span>
+            </div>
+            <div className="kpi-card">
               <span className="section-label">PRACTICE TIME</span>
               <span className="kpi-value">{totalMin} min</span>
             </div>
           </section>
 
-          {trendSessions.length >= 2 && (
-            <section className="vocl-card trend-card" aria-label="Score trend">
+          <section className="grades-analytics-row">
+            {/* Left (~65%): SVG Line + Gradient Area Chart */}
+            <div className="vocl-card score-chart-card">
               <div className="vocl-card-head">
-                <span className="section-label">RECENT SCORE TREND</span>
+                <span className="section-label">SCORE PROGRESSION</span>
                 <span className="time-meta">
-                  Last {trendSessions.length} sessions
+                  Last {trendSessions.length}{' '}
+                  {trendSessions.length === 1 ? 'session' : 'sessions'}
                 </span>
               </div>
-              <div className="trend-bars">
-                {trendSessions.map((item, idx) => {
-                  const pct = Math.max(
-                    12,
-                    Math.round((item.scorecard.overallScore / 10) * 100)
-                  );
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className="trend-col"
-                      onClick={() => onOpenSession(item)}
-                      title={`${item.problem.title} — ${item.scorecard.overallScore}/10 (${formatDate(item.completedAt)})`}
+
+              <div className="score-chart-wrap">
+                <svg
+                  className="score-chart-svg"
+                  viewBox={`0 0 ${chartW} ${chartH}`}
+                  role="img"
+                  aria-label="Score progression line chart"
+                >
+                  <defs>
+                    <linearGradient
+                      id="voclScoreArea"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
                     >
-                      <span className="trend-score mono">
-                        {item.scorecard.overallScore}
-                      </span>
-                      <div className="trend-bar-track">
-                        <div
-                          className={`trend-bar-fill ${barFillClass(
-                            item.scorecard.overallScore
-                          )}`}
-                          style={{ height: `${pct}%` }}
+                      <stop
+                        offset="0%"
+                        stopColor="#28D763"
+                        stopOpacity="0.28"
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="#28D763"
+                        stopOpacity="0.0"
+                      />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Y-axis gridlines (10, 5, 0) */}
+                  {[10, 5, 0].map((tick) => {
+                    const y = padT + (1 - tick / 10) * plotH;
+                    return (
+                      <g key={tick}>
+                        <line
+                          x1={padL}
+                          y1={y}
+                          x2={chartW - padR}
+                          y2={y}
+                          stroke="rgba(255,255,255,0.06)"
+                          strokeWidth="1"
                         />
-                      </div>
-                      <span className="trend-label mono">#{idx + 1}</span>
-                    </button>
-                  );
-                })}
+                        <text
+                          x={padL - 10}
+                          y={y + 4}
+                          textAnchor="end"
+                          className="score-chart-axis"
+                        >
+                          {tick}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* Dashed Average reference line */}
+                  <line
+                    x1={padL}
+                    y1={avgY}
+                    x2={chartW - padR}
+                    y2={avgY}
+                    stroke="rgba(255,255,255,0.22)"
+                    strokeWidth="1"
+                    strokeDasharray="4 4"
+                  />
+                  <text
+                    x={chartW - padR}
+                    y={Math.max(padT + 10, avgY - 6)}
+                    textAnchor="end"
+                    className="score-chart-avg-label"
+                  >
+                    Avg {avgScore}
+                  </text>
+
+                  {/* Gradient Area Fill */}
+                  {areaPath && (
+                    <path d={areaPath} fill="url(#voclScoreArea)" />
+                  )}
+
+                  {/* Trend Line */}
+                  {points.length >= 2 && (
+                    <path
+                      d={linePath}
+                      fill="none"
+                      stroke="#28D763"
+                      strokeWidth="2.25"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+
+                  {/* X-axis sparse date labels */}
+                  {points.map((p, idx) => {
+                    const showLabel =
+                      points.length <= 6 ||
+                      idx === 0 ||
+                      idx === points.length - 1 ||
+                      idx % Math.ceil(points.length / 4) === 0;
+                    if (!showLabel) return null;
+                    return (
+                      <text
+                        key={`xl-${p.record.id}`}
+                        x={p.x}
+                        y={chartH - 6}
+                        textAnchor="middle"
+                        className="score-chart-axis"
+                      >
+                        {formatShortDate(p.record.completedAt)}
+                      </text>
+                    );
+                  })}
+
+                  {/* Interactive Data Dots */}
+                  {points.map((p, idx) => {
+                    const color = scoreStrokeColor(p.score);
+                    const isHovered = hoveredIdx === idx;
+                    return (
+                      <g
+                        key={p.record.id}
+                        className="score-chart-point"
+                        onMouseEnter={() => setHoveredIdx(idx)}
+                        onMouseLeave={() => setHoveredIdx(null)}
+                        onClick={() => onOpenSession(p.record)}
+                      >
+                        <circle
+                          cx={p.x}
+                          cy={p.y}
+                          r={14}
+                          fill="transparent"
+                        />
+                        {isHovered && (
+                          <circle
+                            cx={p.x}
+                            cy={p.y}
+                            r={9}
+                            fill={color}
+                            opacity="0.2"
+                          />
+                        )}
+                        <circle
+                          cx={p.x}
+                          cy={p.y}
+                          r={isHovered ? 5.5 : 4.2}
+                          fill={color}
+                          stroke="#111114"
+                          strokeWidth="2"
+                        />
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {activePoint && (
+                  <div
+                    className="score-chart-tooltip"
+                    style={{
+                      left: `${(activePoint.x / chartW) * 100}%`,
+                      top: `${Math.max(8, (activePoint.y / chartH) * 100 - 8)}%`,
+                    }}
+                  >
+                    <div className="score-tooltip-title">
+                      {activePoint.record.problem.title}
+                    </div>
+                    <div className="score-tooltip-meta mono">
+                      <span>{formatShortDate(activePoint.record.completedAt)}</span>
+                      <span>·</span>
+                      <span className={scoreColorClass(activePoint.score)}>
+                        {activePoint.score}/10
+                      </span>
+                      <span>·</span>
+                      <span>{formatDuration(activePoint.record.durationSec)}</span>
+                    </div>
+                  </div>
+                )}
               </div>
-            </section>
-          )}
+            </div>
+
+            {/* Right (~35%): 4-Dimension Rubric Breakdown */}
+            <div className="vocl-card rubric-card">
+              <div className="vocl-card-head">
+                <span className="section-label">WHERE YOU STAND</span>
+                <span className="time-meta">4-axis avg</span>
+              </div>
+
+              <div className="rubric-list">
+                {rubricAverages.map((item) => (
+                  <div key={item.label} className="rubric-row">
+                    <div className="rubric-meta">
+                      <span className="rubric-label">{item.label}</span>
+                      <span
+                        className={`rubric-score mono ${scoreColorClass(item.avg)}`}
+                      >
+                        {item.avg.toFixed(1)} / 10
+                      </span>
+                    </div>
+                    <div className="progress-track">
+                      <div
+                        className="progress-fill"
+                        style={{
+                          width: `${item.pct}%`,
+                          background: scoreStrokeColor(item.avg),
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
 
           <section className="grades-table-card">
             <div className="grades-table-header">

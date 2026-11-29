@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Headphones,
-  LogOut,
   Smartphone,
   User,
 } from 'lucide-react';
@@ -29,7 +28,6 @@ import {
 } from './lib/supabaseAuth';
 import { GeminiLiveClient } from './lib/geminiLive';
 import {
-  clearSavedSessions,
   computeDailyStreak,
   getStoredJudgeCode,
   loadSavedSessions,
@@ -398,11 +396,6 @@ export function App() {
     [refreshQuota]
   );
 
-  const handleClearHistory = useCallback(() => {
-    clearSavedSessions();
-    setSavedSessions([]);
-  }, []);
-
   const navigateTab = useCallback((tab: Tab) => {
     setActiveTab(tab);
     setScreen('tabs');
@@ -509,39 +502,14 @@ export function App() {
         </div>
 
         <div className="sidebar-footer">
-          <div className="sidebar-user-card">
-            <div className="sidebar-user-meta">
-              <span className="sidebar-user-email mono">{authUser.email}</span>
-              <span className="sidebar-user-quota">
-                {quota?.isUnlimited
-                  ? 'Unlimited'
-                  : quota
-                    ? `${Math.ceil((quota.remainingSeconds ?? 0) / 60)}m left today`
-                    : 'Signed in'}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="sidebar-signout-icon"
-              onClick={() => void handleSignOut()}
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut size={15} />
-            </button>
-          </div>
-
           <a
             href={APK_RELEASE_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="sidebar-app-btn"
           >
-            <Smartphone size={17} className="sidebar-app-icon" />
-            <div className="sidebar-app-copy">
-              <strong>Test on App</strong>
-              <span>Android Pocket Mode</span>
-            </div>
+            <Smartphone size={16} className="sidebar-app-icon" />
+            <span>Test on App</span>
           </a>
         </div>
       </aside>
@@ -612,7 +580,6 @@ export function App() {
             authUser={authUser}
             onSignOut={() => void handleSignOut()}
             onSaveJudgeCode={handleSaveJudgeCode}
-            onClearHistory={handleClearHistory}
           />
         ) : (
           <DrillBrowser

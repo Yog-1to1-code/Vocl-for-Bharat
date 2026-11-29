@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, KeyRound, LogOut, Trash2 } from 'lucide-react';
+import { Check, KeyRound, LogOut } from 'lucide-react';
 import type { SavedSessionRecord } from '../lib/storage';
 import type { AuthUser } from '../lib/supabaseAuth';
 import type { ProblemCategory, QuotaStatus } from '../types';
@@ -11,7 +11,6 @@ interface ProfileViewProps {
   authUser: AuthUser;
   onSignOut: () => void;
   onSaveJudgeCode: (code: string) => void;
-  onClearHistory: () => void;
 }
 
 const TRACKS: ProblemCategory[] = [
@@ -28,7 +27,6 @@ export function ProfileView({
   authUser,
   onSignOut,
   onSaveJudgeCode,
-  onClearHistory,
 }: ProfileViewProps) {
   const quotaLimit = Math.max(1, quota?.dailyLimitSeconds ?? 900);
   const quotaRemaining = quota?.remainingSeconds ?? 0;
@@ -44,7 +42,6 @@ export function ProfileView({
       : `${Math.ceil(quotaRemaining / 60)} min remaining today`;
   const [codeInput, setCodeInput] = useState(judgeCode);
   const [savedFeedback, setSavedFeedback] = useState(false);
-  const [confirmClear, setConfirmClear] = useState(false);
 
   const stats = useMemo(() => {
     const count = sessions.length;
@@ -222,48 +219,6 @@ export function ProfileView({
                 )}
               </button>
             </form>
-          </section>
-
-          <section className="vocl-card">
-            <div className="vocl-card-head">
-              <span className="section-label">LOCAL DATA</span>
-            </div>
-            <p className="profile-helper">
-              Completed Autopsy Scorecards and transcripts are cached locally in
-              this browser so you can review them anytime in the Grades tab.
-            </p>
-
-            {!confirmClear ? (
-              <button
-                type="button"
-                className="danger-outline-btn"
-                disabled={sessions.length === 0}
-                onClick={() => setConfirmClear(true)}
-              >
-                <Trash2 size={16} />
-                Clear Local History
-              </button>
-            ) : (
-              <div className="confirm-row">
-                <button
-                  type="button"
-                  className="end-grade-btn compact-danger"
-                  onClick={() => {
-                    onClearHistory();
-                    setConfirmClear(false);
-                  }}
-                >
-                  Confirm Clear ({sessions.length})
-                </button>
-                <button
-                  type="button"
-                  className="filter-pill"
-                  onClick={() => setConfirmClear(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
           </section>
         </div>
       </div>
