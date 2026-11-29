@@ -60,13 +60,17 @@ public class AutopsyScorecardActivity extends AppCompatActivity {
 
             TextView tvScore = findViewById(R.id.tvOverallScore);
             tvScore.setText(scoreLabel);
-            if (scorecard.overallScore >= 7.5) {
-                tvScore.setTextColor(ContextCompat.getColor(this, R.color.vocl_green));
-            } else if (scorecard.overallScore >= 4.5) {
-                tvScore.setTextColor(ContextCompat.getColor(this, R.color.vocl_amber));
-            } else {
-                tvScore.setTextColor(ContextCompat.getColor(this, R.color.vocl_red));
+            tvScore.setTextColor(scoreColor(scorecard.overallScore));
+
+            TextView tvBadge = findViewById(R.id.tvScorecardBadge);
+            if (scorecard.isOptimal) {
+                tvBadge.setText("OPTIMAL · AUTOPSY VERDICT");
             }
+
+            bindRubricCell(findViewById(R.id.tvRubricCorrectness), scorecard.correctnessScore);
+            bindRubricCell(findViewById(R.id.tvRubricComplexity), scorecard.complexityScore);
+            bindRubricCell(findViewById(R.id.tvRubricEdgeCases), scorecard.edgeCasesScore);
+            bindRubricCell(findViewById(R.id.tvRubricCommunication), scorecard.communicationScore);
 
             ((TextView) findViewById(R.id.tvScorecardSummary)).setText(scorecard.summary);
             ((TextView) findViewById(R.id.tvUserComplexity)).setText(scorecard.userComplexity);
@@ -90,6 +94,24 @@ public class AutopsyScorecardActivity extends AppCompatActivity {
             });
         } catch (Exception e) {
             finish();
+        }
+    }
+
+    private void bindRubricCell(TextView view, double val) {
+        String label = (val % 1.0 == 0.0)
+                ? String.format(Locale.US, "%d/10", (int) val)
+                : String.format(Locale.US, "%.1f/10", val);
+        view.setText(label);
+        view.setTextColor(scoreColor(val));
+    }
+
+    private int scoreColor(double score) {
+        if (score >= 7.0) {
+            return ContextCompat.getColor(this, R.color.vocl_green);
+        } else if (score >= 4.0) {
+            return ContextCompat.getColor(this, R.color.vocl_amber);
+        } else {
+            return ContextCompat.getColor(this, R.color.vocl_red);
         }
     }
 

@@ -53,6 +53,13 @@ export interface ToolFunctionDeclaration {
   };
 }
 
+export interface QuotaStatus {
+  isUnlimited: boolean;
+  usedSeconds: number;
+  remainingSeconds: number | null;
+  dailyLimitSeconds: number;
+}
+
 export interface StartSessionResponse {
   sessionId: string;
   problem: Problem;
@@ -64,6 +71,7 @@ export interface StartSessionResponse {
   uploadUrl: string;
   uploadToken: string;
   audioPath: string;
+  quota?: QuotaStatus;
 }
 
 export interface EvaluateApproachArgs {
@@ -105,6 +113,11 @@ export interface EndSessionRequest {
 
 export interface AutopsyScorecard {
   overallScore: number;
+  correctnessScore: number;
+  complexityScore: number;
+  edgeCasesScore: number;
+  communicationScore: number;
+  isOptimal: boolean;
   userComplexity: string;
   optimalComplexity: string;
   missedEdgeCases: string[];

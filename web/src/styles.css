@@ -1264,6 +1264,49 @@ input {
   gap: 12px;
 }
 
+.rubric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rubric-cell {
+  background: #08080a;
+  border: 1px solid var(--vocl-border-subtle);
+  border-radius: var(--radius-md);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.rubric-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rubric-label {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--vocl-text-secondary);
+}
+
+.rubric-score {
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.quota-notice-pill {
+  font-size: 0.78rem;
+  color: var(--vocl-amber);
+  background: var(--vocl-amber-bg);
+  border: 1px solid var(--vocl-amber-border);
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+}
+
 .diff-pane {
   background: #08080a;
   border: 1px solid var(--vocl-border);

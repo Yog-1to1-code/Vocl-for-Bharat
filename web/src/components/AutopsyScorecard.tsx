@@ -170,6 +170,9 @@ export function AutopsyScorecard({
 
             <div className="verdict-row">
               <div className={`verdict-badge ${toneClass}`}>{verdict}</div>
+              {scorecard.isOptimal && (
+                <span className="personal-best-pill">Optimal</span>
+              )}
               {isPersonalBest && (
                 <span className="personal-best-pill">New Personal Best</span>
               )}
@@ -204,6 +207,42 @@ export function AutopsyScorecard({
 
         {/* Right Bento Stack (~64%) */}
         <main className="autopsy-right-col">
+          {/* 4-Dimension Production Rubric Breakdown */}
+          {scorecard.correctnessScore !== undefined && (
+            <section className="vocl-card">
+              <h2 className="card-heading">RUBRIC BREAKDOWN</h2>
+              <div className="rubric-grid">
+                {[
+                  { label: 'Correctness', val: scorecard.correctnessScore ?? score },
+                  { label: 'Complexity', val: scorecard.complexityScore ?? score },
+                  { label: 'Edge Cases', val: scorecard.edgeCasesScore ?? score },
+                  { label: 'Communication', val: scorecard.communicationScore ?? score },
+                ].map((dim) => {
+                  const dimMeta = getScoreMeta(dim.val);
+                  return (
+                    <div key={dim.label} className="rubric-cell">
+                      <div className="rubric-cell-head">
+                        <span className="rubric-label">{dim.label}</span>
+                        <span className={`rubric-score mono ${dimMeta.toneClass}`}>
+                          {dim.val}/10
+                        </span>
+                      </div>
+                      <div className="progress-track">
+                        <div
+                          className="progress-fill"
+                          style={{
+                            width: `${Math.max(4, Math.min(100, dim.val * 10))}%`,
+                            backgroundColor: dimMeta.color,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {/* Complexity Diff Card */}
           <section className="vocl-card">
             <h2 className="card-heading">COMPLEXITY DIFF</h2>

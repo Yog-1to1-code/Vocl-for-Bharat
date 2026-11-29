@@ -3,6 +3,7 @@ package com.vocl.hackathon.network;
 import android.content.Context;
 
 import com.vocl.hackathon.BuildConfig;
+import com.vocl.hackathon.data.AuthSessionStore;
 import com.vocl.hackathon.model.Models;
 
 import org.json.JSONArray;
@@ -123,7 +124,35 @@ public final class WorkerApiClient {
         return list;
     }
 
-    public static Models.StartSessionResponse startSession(String problemId) throws IOException, JSONException {
+    private static void attachAuthHeaders(Context context, Request.Builder builder) {
+        String judgeCode = BuildConfig.JUDGE_CODE != null ? BuildConfig.JUDGE_CODE.trim() : "";
+        if (!judgeCode.isEmpty()) {
+            builder.addHeader("X-Judge-Code", judgeCode);
+        }
+        if (context != null) {
+            String token = AuthSessionStore.getAccessToken(context);
+            if (token != null && !token.trim().isEmpty()) {
+                builder.addHeader("Authorization", "Bearer " + token.trim());
+            }
+        }
+    }
+
+    public static Models.QuotaStatus fetchQuota(Context context) {
+        try {
+            Request.Builder builder = new Request.Builder()
+                    .url(baseUrl() + "/api/quota")
+                    .get();
+            attachAuthHeaders(context, builder);
+            try (Response resp = HTTP_CLIENT.newCall(builder.build()).execute()) {
+                if (resp.isSuccessful() && resp.body() != null) {
+                    return Models.QuotaStatus.fromJson(new JSONObject(resp.body().string()));
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    public static Models.StartSessionResponse startSession(Context context, String problemId) throws IOException, JSONException {
         JSONObject payload = new JSONObject();
         payload.put("problemId", problemId);
         payload.put("platform", "android");
@@ -135,9 +164,7 @@ public final class WorkerApiClient {
         Request.Builder builder = new Request.Builder()
                 .url(baseUrl() + "/api/session/start")
                 .post(RequestBody.create(payload.toString(), JSON_MEDIA));
-        if (!judgeCode.isEmpty()) {
-            builder.addHeader("X-Judge-Code", judgeCode);
-        }
+        attachAuthHeaders(context, builder);
 
         try (Response resp = HTTP_CLIENT.newCall(builder.build()).execute()) {
             String body = resp.body() != null ? resp.body().string() : "";
@@ -175,6 +202,7 @@ public final class WorkerApiClient {
     }
 
     public static Models.AutopsyScorecard endSession(
+            Context context,
             String sessionId,
             String problemId,
             int durationSec,
@@ -197,12 +225,12 @@ public final class WorkerApiClient {
         payload.put("audioUploaded", audioUploaded);
         payload.put("clientTelemetry", telemetry != null ? telemetry.toJson() : new JSONObject());
 
-        Request req = new Request.Builder()
+        Request.Builder builder = new Request.Builder()
                 .url(baseUrl() + "/api/session/end")
-                .post(RequestBody.create(payload.toString(), JSON_MEDIA))
-                .build();
+                .post(RequestBody.create(payload.toString(), JSON_MEDIA));
+        attachAuthHeaders(context, builder);
 
-        try (Response resp = GRADING_CLIENT.newCall(req).execute()) {
+        try (Response resp = GRADING_CLIENT.newCall(builder.build()).execute()) {
             String body = resp.body() != null ? resp.body().string() : "";
             if (!resp.isSuccessful()) {
                 throw new IOException(extractError(body, "Session grading failed (" + resp.code() + ")"));
@@ -246,6 +274,8 @@ public final class WorkerApiClient {
     private static String extractError(String body, String fallback) {
         try {
             JSONObject obj = new JSONObject(body);
+            String message = obj.optString("message", "");
+            if (!message.isEmpty()) return message;
             String msg = obj.optString("error", "");
             if (!msg.isEmpty()) return msg;
         } catch (Exception ignored) {}

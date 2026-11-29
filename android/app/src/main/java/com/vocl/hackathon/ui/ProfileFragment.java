@@ -19,7 +19,9 @@ import com.vocl.hackathon.LoginActivity;
 import com.vocl.hackathon.R;
 import com.vocl.hackathon.data.AuthSessionStore;
 import com.vocl.hackathon.data.LocalHistoryStore;
+import com.vocl.hackathon.model.Models;
 import com.vocl.hackathon.network.SupabaseAuthClient;
+import com.vocl.hackathon.network.WorkerApiClient;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -94,8 +96,26 @@ public class ProfileFragment extends Fragment {
 
         tvProfileStreakBadge.setText(streak + "d streak");
         progressDrillsCompleted.setProgress(Math.min(50, uniqueCompleted));
-        tvProfileStatsDetail.setText(sessions.size() + " graded drills · " + uniqueCompleted + "/50 completed");
+        String baseStats = sessions.size() + " graded drills · " + uniqueCompleted + "/50 completed";
+        tvProfileStatsDetail.setText(baseStats);
         tvProfileBuildMeta.setText("Vocl v" + BuildConfig.VERSION_NAME + " · Pocket Mode");
+
+        executor.execute(() -> {
+            Models.QuotaStatus quota = WorkerApiClient.fetchQuota(requireContext().getApplicationContext());
+            if (quota == null || !isAdded()) return;
+            String quotaLabel;
+            if (quota.isUnlimited) {
+                quotaLabel = "Unlimited";
+            } else {
+                int remSec = quota.remainingSeconds != null ? quota.remainingSeconds : 0;
+                int remMin = remSec <= 0 ? 0 : (int) Math.ceil(remSec / 60.0);
+                quotaLabel = remMin + "m left today";
+            }
+            requireActivity().runOnUiThread(() -> {
+                if (!isAdded()) return;
+                tvProfileStatsDetail.setText(baseStats + " · " + quotaLabel);
+            });
+        });
     }
 
     private void handleSignOut() {

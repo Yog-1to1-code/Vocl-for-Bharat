@@ -293,7 +293,7 @@ public class PocketModeForegroundService extends Service {
     private void startLiveSession(Models.Problem problem) {
         ioExecutor.execute(() -> {
             try {
-                Models.StartSessionResponse meta = WorkerApiClient.startSession(problem.id);
+                Models.StartSessionResponse meta = WorkerApiClient.startSession(getApplicationContext(), problem.id);
                 sessionMeta = meta;
 
                 audioEngine = new VoiceAudioEngine(
@@ -396,16 +396,25 @@ public class PocketModeForegroundService extends Service {
         timerTask = timerExecutor.scheduleAtFixedRate(() -> {
             Models.PocketSessionSnapshot snap = Store.get();
             if (snap.state == Models.LiveSessionState.PAUSED) return;
+            int nextElapsed = snap.elapsedSec + 1;
             Store.publish(new Models.PocketSessionSnapshot(
                     snap.activeProblem,
                     snap.state,
-                    snap.elapsedSec + 1,
+                    nextElapsed,
                     snap.amplitude,
                     snap.muted,
                     snap.error,
                     snap.scorecard,
                     snap.liveCaption
             ));
+            Models.StartSessionResponse meta = sessionMeta;
+            if (meta != null
+                    && meta.quota != null
+                    && !meta.quota.isUnlimited
+                    && meta.quota.remainingSeconds != null
+                    && nextElapsed >= meta.quota.remainingSeconds) {
+                endAndGradeSession();
+            }
         }, 1, 1, TimeUnit.SECONDS);
     }
 
@@ -517,6 +526,7 @@ public class PocketModeForegroundService extends Service {
                 );
 
                 Models.AutopsyScorecard scorecard = WorkerApiClient.endSession(
+                        getApplicationContext(),
                         meta.sessionId,
                         meta.problem.id,
                         durationSec,

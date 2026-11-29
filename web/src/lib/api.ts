@@ -5,9 +5,40 @@ import type {
   AutopsyScorecard,
   ClientTelemetry,
   Problem,
+  QuotaStatus,
   StartSessionResponse,
   TranscriptTurn,
 } from '../types';
+
+function getAuthHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...(extra ?? {}) };
+  const judgeCode = getStoredJudgeCode();
+  if (judgeCode) {
+    headers['X-Judge-Code'] = judgeCode;
+  }
+  try {
+    const token = localStorage.getItem('vocl_access_token')?.trim();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+  } catch {
+    // ignore storage access errors
+  }
+  return headers;
+}
+
+export async function fetchQuota(): Promise<QuotaStatus | null> {
+  try {
+    const res = await apiFetch('/api/quota', {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as QuotaStatus;
+  } catch {
+    return null;
+  }
+}
 
 export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8787'
@@ -85,12 +116,9 @@ export async function startSession(
   problemId: string
 ): Promise<StartSessionResponse> {
   const judgeCode = getStoredJudgeCode() || undefined;
-  const headers: Record<string, string> = {
+  const headers = getAuthHeaders({
     'Content-Type': 'application/json',
-  };
-  if (judgeCode) {
-    headers['X-Judge-Code'] = judgeCode;
-  }
+  });
 
   const res = await apiFetch('/api/session/start', {
     method: 'POST',
@@ -103,9 +131,18 @@ export async function startSession(
   });
 
   if (!res.ok) {
-    const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+    const errBody = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      message?: string;
+    };
+    if (res.status === 429 && errBody.error === 'daily_limit_reached') {
+      throw new Error(
+        errBody.message ||
+          "You've used your 15 minutes of free drills today. Your quota resets tomorrow."
+      );
+    }
     throw new Error(
-      errBody.error || `Failed to start session (HTTP ${res.status})`
+      errBody.message || errBody.error || `Failed to start session (HTTP ${res.status})`
     );
   }
 
@@ -155,7 +192,7 @@ export async function endSession(params: {
         '/api/session/end',
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify(params),
         },
         32000

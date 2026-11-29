@@ -16,7 +16,10 @@ import {
   completeSessionRecord,
   createSessionRecord,
   createSignedRecordingUploadUrl,
+  getQuotaStatus,
+  incrementDailyUsage,
   logToolEvent,
+  resolveAuthenticatedUser,
 } from './supabase';
 import type {
   ClientPlatform,
@@ -29,7 +32,7 @@ import type {
 
 const BASE_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Content-Encoding, X-Judge-Code',
+  'Access-Control-Allow-Headers': 'Content-Type, Content-Encoding, X-Judge-Code, Authorization',
   'Access-Control-Max-Age': '86400',
 };
 
@@ -174,7 +177,30 @@ async function handleStartSession(
 
   const clientIpHash = await sha256Hex(getClientIp(request));
 
-  // Rate limiting temporarily bypassed for live hackathon testing; re-enable before final launch.
+  // Resolve optional Supabase JWT and check per-account 15-minute daily quota
+  const authUser = await resolveAuthenticatedUser(
+    env,
+    request.headers.get('Authorization')
+  );
+  const quota = await getQuotaStatus(env, {
+    userId: authUser?.userId ?? null,
+    ipHash: clientIpHash,
+    forceUnlimited: isJudgeBypass,
+  });
+
+  if (!quota.isUnlimited && (quota.remainingSeconds ?? 0) <= 0) {
+    return jsonResponse(
+      {
+        error: 'daily_limit_reached',
+        message:
+          "You've used your 15 minutes of free drills today. Your quota resets tomorrow.",
+        quota,
+      },
+      429,
+      corsHeaders,
+      { 'Cache-Control': 'no-store' }
+    );
+  }
 
   const sessionId = crypto.randomUUID();
   const shortSessionId = sessionId.slice(0, 8);
@@ -226,6 +252,7 @@ async function handleStartSession(
   ctx.waitUntil(
     createSessionRecord(env, {
       id: sessionId,
+      userId: authUser?.userId ?? null,
       problemId: problem.id,
       platform,
       clientIpHash,
@@ -247,6 +274,7 @@ async function handleStartSession(
     uploadUrl: signedUpload.uploadUrl,
     uploadToken: signedUpload.uploadToken,
     audioPath,
+    quota,
   };
 
   return jsonResponse(payload, 200, corsHeaders, { 'Cache-Control': 'no-store' });
@@ -360,18 +388,60 @@ async function handleEndSession(
     telemetry.grading_error = gradingError;
   }
 
+  const [authUser, clientIpHash] = await Promise.all([
+    resolveAuthenticatedUser(env, request.headers.get('Authorization')),
+    sha256Hex(getClientIp(request)),
+  ]);
+
   ctx.waitUntil(
-    completeSessionRecord(env, {
-      sessionId: body.sessionId,
-      durationSec,
-      transcript,
-      scorecard,
-      audioStoragePath: body.audioUploaded ? null : '',
-      telemetry,
-    })
+    Promise.all([
+      completeSessionRecord(env, {
+        sessionId: body.sessionId,
+        durationSec,
+        transcript,
+        scorecard,
+        audioStoragePath: body.audioUploaded ? null : '',
+        telemetry,
+      }),
+      incrementDailyUsage(env, {
+        userId: authUser?.userId ?? null,
+        ipHash: clientIpHash,
+        deltaSeconds: durationSec,
+      }),
+    ])
   );
 
   return jsonResponse(scorecard, 200, corsHeaders, { 'Cache-Control': 'no-store' });
+}
+
+async function handleGetQuota(
+  request: Request,
+  env: Env,
+  corsHeaders: Record<string, string>
+): Promise<Response> {
+  const url = new URL(request.url);
+  const providedJudgeCode =
+    request.headers.get('X-Judge-Code')?.trim() ||
+    url.searchParams.get('judge')?.trim() ||
+    '';
+  const expectedJudgeCode = env.JUDGE_BYPASS_CODE?.trim() || '';
+  const isJudgeBypass =
+    Boolean(providedJudgeCode) &&
+    Boolean(expectedJudgeCode) &&
+    (await timingSafeEquals(providedJudgeCode, expectedJudgeCode));
+
+  const [authUser, clientIpHash] = await Promise.all([
+    resolveAuthenticatedUser(env, request.headers.get('Authorization')),
+    sha256Hex(getClientIp(request)),
+  ]);
+
+  const quota = await getQuotaStatus(env, {
+    userId: authUser?.userId ?? null,
+    ipHash: clientIpHash,
+    forceUnlimited: isJudgeBypass,
+  });
+
+  return jsonResponse(quota, 200, corsHeaders, { 'Cache-Control': 'no-store' });
 }
 
 export default {
@@ -407,6 +477,10 @@ export default {
         return jsonResponse(PROBLEMS, 200, corsHeaders, {
           'Cache-Control': 'public, max-age=3600, s-maxage=86400',
         });
+      }
+
+      if (request.method === 'GET' && pathname === '/api/quota') {
+        return await handleGetQuota(request, env, corsHeaders);
       }
 
       if (request.method === 'POST' && pathname === '/api/session/start') {

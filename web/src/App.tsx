@@ -11,6 +11,7 @@ import {
   APK_RELEASE_URL,
   endSession,
   fetchProblems,
+  fetchQuota,
   startSession,
 } from './lib/api';
 import { GeminiLiveClient } from './lib/geminiLive';
@@ -27,6 +28,7 @@ import type {
   AutopsyScorecard as ScorecardData,
   LiveSessionState,
   Problem,
+  QuotaStatus,
   StartSessionResponse,
   TranscriptTurn,
 } from './types';
@@ -46,6 +48,8 @@ export function App() {
     loadSavedSessions()
   );
   const [judgeCode, setJudgeCode] = useState<string>(() => getStoredJudgeCode());
+  const [quota, setQuota] = useState<QuotaStatus | null>(null);
+  const [activeRemainingSec, setActiveRemainingSec] = useState<number | null>(null);
 
   const [starting, setStarting] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -68,6 +72,12 @@ export function App() {
   const sessionMetaRef = useRef<StartSessionResponse | null>(null);
   const liveClientRef = useRef<GeminiLiveClient | null>(null);
 
+  const refreshQuota = useCallback(() => {
+    void fetchQuota().then((q) => {
+      if (q) setQuota(q);
+    });
+  }, []);
+
   useEffect(() => {
     let active = true;
     fetchProblems()
@@ -77,6 +87,9 @@ export function App() {
       .finally(() => {
         if (active) setLoadingProblems(false);
       });
+    void fetchQuota().then((q) => {
+      if (active && q) setQuota(q);
+    });
     return () => {
       active = false;
     };
@@ -137,6 +150,16 @@ export function App() {
     try {
       const sessionMeta = await startSession(selectedProblem.id);
       sessionMetaRef.current = sessionMeta;
+      if (sessionMeta.quota) {
+        setQuota(sessionMeta.quota);
+        setActiveRemainingSec(
+          sessionMeta.quota.isUnlimited
+            ? null
+            : (sessionMeta.quota.remainingSeconds ?? null)
+        );
+      } else {
+        setActiveRemainingSec(null);
+      }
 
       const client = new GeminiLiveClient(sessionMeta, {
         onStateChange: (next) => setSessionState(next),
@@ -259,6 +282,7 @@ export function App() {
         setIsNewPersonalBest(beatPrevious);
         setScorecard(graded);
         setScreen('autopsy');
+        refreshQuota();
       } catch (err) {
         setError(
           err instanceof Error ? err.message : 'Failed to grade session.'
@@ -301,10 +325,14 @@ export function App() {
     setScreen('brief');
   }, [problems, selectedProblem, handleBackToGrades]);
 
-  const handleSaveJudgeCode = useCallback((code: string) => {
-    setStoredJudgeCode(code);
-    setJudgeCode(code.trim());
-  }, []);
+  const handleSaveJudgeCode = useCallback(
+    (code: string) => {
+      setStoredJudgeCode(code);
+      setJudgeCode(code.trim());
+      refreshQuota();
+    },
+    [refreshQuota]
+  );
 
   const handleClearHistory = useCallback(() => {
     clearSavedSessions();
@@ -329,6 +357,7 @@ export function App() {
         paused={paused}
         ending={ending}
         error={error}
+        remainingSeconds={activeRemainingSec}
         onToggleMute={handleToggleMute}
         onTogglePause={handleTogglePause}
         onAskHint={handleAskHint}
@@ -497,6 +526,7 @@ export function App() {
             streakDays={streakDays}
             completedToday={completedToday}
             bestScores={bestScoresByProblem}
+            quota={quota}
             onSelectProblem={handleSelectProblem}
           />
         )}

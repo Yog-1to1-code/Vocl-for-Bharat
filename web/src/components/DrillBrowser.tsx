@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronRight, Flame, Search } from 'lucide-react';
-import type { Problem, ProblemCategory, ProblemDifficulty } from '../types';
+import type {
+  Problem,
+  ProblemCategory,
+  ProblemDifficulty,
+  QuotaStatus,
+} from '../types';
 
 interface DrillBrowserProps {
   problems: Problem[];
@@ -8,6 +13,7 @@ interface DrillBrowserProps {
   streakDays: number;
   completedToday: boolean;
   bestScores: Record<string, number>;
+  quota: QuotaStatus | null;
   onSelectProblem: (problem: Problem) => void;
 }
 
@@ -41,6 +47,7 @@ export function DrillBrowser({
   streakDays,
   completedToday,
   bestScores,
+  quota,
   onSelectProblem,
 }: DrillBrowserProps) {
   const [query, setQuery] = useState('');
@@ -126,20 +133,31 @@ export function DrillBrowser({
           </p>
         </div>
 
-        <div
-          className={`streak-pill ${
-            streakDays > 0 ? 'streak-active' : 'streak-idle'
-          }`}
-          title={
-            completedToday
-              ? 'Daily goal completed!'
-              : 'Complete 1 drill today to extend your streak'
-          }
-        >
-          <Flame size={15} className="streak-flame" />
-          <span>
-            {streakDays} {streakDays === 1 ? 'day' : 'days'} streak
-          </span>
+        <div className="drill-meta-strip">
+          {quota && (
+            <span className="pill-badge mono">
+              {quota.isUnlimited
+                ? 'Unlimited'
+                : quota.remainingSeconds !== null && quota.remainingSeconds <= 0
+                  ? '0m left today'
+                  : `${Math.ceil((quota.remainingSeconds ?? 900) / 60)}m left today`}
+            </span>
+          )}
+          <div
+            className={`streak-pill ${
+              streakDays > 0 ? 'streak-active' : 'streak-idle'
+            }`}
+            title={
+              completedToday
+                ? 'Daily goal completed!'
+                : 'Complete 1 drill today to extend your streak'
+            }
+          >
+            <Flame size={15} className="streak-flame" />
+            <span>
+              {streakDays} {streakDays === 1 ? 'day' : 'days'} streak
+            </span>
+          </div>
         </div>
       </header>
 

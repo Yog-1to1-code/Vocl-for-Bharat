@@ -3,8 +3,153 @@ import type {
   AutopsyScorecard,
   ClientPlatform,
   Env,
+  QuotaStatus,
   TranscriptTurn,
 } from './types';
+
+const DEFAULT_DAILY_LIMIT_SECONDS = 900; // 15 minutes/day
+
+export interface AuthenticatedUser {
+  userId: string;
+  email: string;
+}
+
+function getIstDateString(): string {
+  // Asia/Kolkata is fixed UTC+05:30 with no DST
+  const istNow = new Date(Date.now() + 330 * 60 * 1000);
+  return istNow.toISOString().slice(0, 10);
+}
+
+/**
+ * Validates a caller's Supabase access token via GET /auth/v1/user.
+ * Returns null if missing or invalid (allowing guest fallback).
+ */
+export async function resolveAuthenticatedUser(
+  env: Env,
+  authHeader: string | null
+): Promise<AuthenticatedUser | null> {
+  if (!authHeader) return null;
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const token = match?.[1]?.trim();
+  if (!token) return null;
+
+  try {
+    const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
+    const res = await fetch(`${baseUrl(env)}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { id?: string; email?: string };
+    if (!data.id) return null;
+    return {
+      userId: data.id,
+      email: (data.email || '').trim().toLowerCase(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function buildQuotaSubjectKey(userId: string | null, ipHash: string): string {
+  return userId ? `user:${userId}` : `guest:${ipHash}`;
+}
+
+export async function getQuotaStatus(
+  env: Env,
+  params: {
+    userId: string | null;
+    ipHash: string;
+    forceUnlimited?: boolean;
+  }
+): Promise<QuotaStatus> {
+  if (params.forceUnlimited) {
+    return {
+      isUnlimited: true,
+      usedSeconds: 0,
+      remainingSeconds: null,
+      dailyLimitSeconds: DEFAULT_DAILY_LIMIT_SECONDS,
+    };
+  }
+
+  const subjectKey = buildQuotaSubjectKey(params.userId, params.ipHash);
+  const today = getIstDateString();
+  const headers = supabaseHeaders(env);
+
+  const quotaPromise = params.userId
+    ? fetch(
+        `${baseUrl(env)}/rest/v1/user_quotas?user_id=eq.${encodeURIComponent(params.userId)}&select=is_unlimited,daily_limit_seconds&limit=1`,
+        { method: 'GET', headers }
+      )
+        .then(async (r) => {
+          if (!r.ok) return null;
+          const rows = (await r.json()) as Array<{
+            is_unlimited?: boolean;
+            daily_limit_seconds?: number;
+          }>;
+          return rows[0] ?? null;
+        })
+        .catch(() => null)
+    : Promise.resolve(null);
+
+  const usagePromise = fetch(
+    `${baseUrl(env)}/rest/v1/daily_usage?subject_key=eq.${encodeURIComponent(subjectKey)}&usage_date=eq.${encodeURIComponent(today)}&select=used_seconds&limit=1`,
+    { method: 'GET', headers }
+  )
+    .then(async (r) => {
+      if (!r.ok) return 0;
+      const rows = (await r.json()) as Array<{ used_seconds?: number }>;
+      return Math.max(0, Number(rows[0]?.used_seconds) || 0);
+    })
+    .catch(() => 0);
+
+  const [quotaRow, usedSeconds] = await Promise.all([quotaPromise, usagePromise]);
+  const isUnlimited = Boolean(quotaRow?.is_unlimited);
+  const dailyLimitSeconds = Math.max(
+    60,
+    Number(quotaRow?.daily_limit_seconds) || DEFAULT_DAILY_LIMIT_SECONDS
+  );
+
+  return {
+    isUnlimited,
+    usedSeconds,
+    remainingSeconds: isUnlimited
+      ? null
+      : Math.max(0, dailyLimitSeconds - usedSeconds),
+    dailyLimitSeconds,
+  };
+}
+
+export async function incrementDailyUsage(
+  env: Env,
+  params: {
+    userId: string | null;
+    ipHash: string;
+    deltaSeconds: number;
+  }
+): Promise<void> {
+  const delta = Math.max(0, Math.round(params.deltaSeconds));
+  if (delta <= 0) return;
+
+  const subjectKey = buildQuotaSubjectKey(params.userId, params.ipHash);
+  const res = await fetch(`${baseUrl(env)}/rest/v1/rpc/increment_daily_usage`, {
+    method: 'POST',
+    headers: supabaseHeaders(env),
+    body: JSON.stringify({
+      p_subject_key: subjectKey,
+      p_user_id: params.userId,
+      p_delta_seconds: delta,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    console.error(`Supabase increment_daily_usage failed (${res.status}):`, errText);
+  }
+}
 
 function supabaseHeaders(env: Env, extra?: Record<string, string>): HeadersInit {
   const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
@@ -72,6 +217,7 @@ export async function createSessionRecord(
   env: Env,
   params: {
     id: string;
+    userId?: string | null;
     problemId: string;
     platform: ClientPlatform;
     clientIpHash: string;
@@ -84,6 +230,7 @@ export async function createSessionRecord(
     headers: supabaseHeaders(env, { Prefer: 'return=minimal' }),
     body: JSON.stringify({
       id: params.id,
+      user_id: params.userId ?? null,
       problem_id: params.problemId,
       platform: params.platform,
       client_ip_hash: params.clientIpHash,

@@ -74,6 +74,27 @@ public final class Models {
         }
     }
 
+    public static class QuotaStatus {
+        public boolean isUnlimited;
+        public int usedSeconds;
+        public Integer remainingSeconds;
+        public int dailyLimitSeconds = 900;
+
+        public static QuotaStatus fromJson(JSONObject obj) {
+            QuotaStatus q = new QuotaStatus();
+            if (obj == null) return q;
+            q.isUnlimited = obj.optBoolean("isUnlimited", false);
+            q.usedSeconds = obj.optInt("usedSeconds", 0);
+            q.dailyLimitSeconds = obj.optInt("dailyLimitSeconds", 900);
+            if (!q.isUnlimited && !obj.isNull("remainingSeconds")) {
+                q.remainingSeconds = obj.optInt("remainingSeconds", Math.max(0, q.dailyLimitSeconds - q.usedSeconds));
+            } else {
+                q.remainingSeconds = null;
+            }
+            return q;
+        }
+    }
+
     public static class StartSessionResponse {
         public String sessionId;
         public Problem problem;
@@ -85,6 +106,7 @@ public final class Models {
         public String uploadUrl;
         public String uploadToken;
         public String audioPath;
+        public QuotaStatus quota;
 
         public static StartSessionResponse fromJson(JSONObject obj) {
             StartSessionResponse r = new StartSessionResponse();
@@ -104,6 +126,10 @@ public final class Models {
             r.uploadUrl = obj.optString("uploadUrl", "");
             r.uploadToken = obj.optString("uploadToken", "");
             r.audioPath = obj.optString("audioPath", "");
+            JSONObject quotaObj = obj.optJSONObject("quota");
+            if (quotaObj != null) {
+                r.quota = QuotaStatus.fromJson(quotaObj);
+            }
             return r;
         }
     }
@@ -152,6 +178,11 @@ public final class Models {
 
     public static class AutopsyScorecard {
         public double overallScore;
+        public double correctnessScore;
+        public double complexityScore;
+        public double edgeCasesScore;
+        public double communicationScore;
+        public boolean isOptimal;
         public String userComplexity;
         public String optimalComplexity;
         public List<String> missedEdgeCases = new ArrayList<>();
@@ -163,6 +194,11 @@ public final class Models {
         public static AutopsyScorecard fromJson(JSONObject obj) {
             AutopsyScorecard s = new AutopsyScorecard();
             s.overallScore = obj.optDouble("overallScore", 0.0);
+            s.correctnessScore = obj.optDouble("correctnessScore", s.overallScore);
+            s.complexityScore = obj.optDouble("complexityScore", s.overallScore);
+            s.edgeCasesScore = obj.optDouble("edgeCasesScore", s.overallScore);
+            s.communicationScore = obj.optDouble("communicationScore", s.overallScore);
+            s.isOptimal = obj.optBoolean("isOptimal", false);
             s.userComplexity = obj.optString("userComplexity", "Not stated");
             s.optimalComplexity = obj.optString("optimalComplexity", "");
             s.missedEdgeCases = toStringList(obj.optJSONArray("missedEdgeCases"));
@@ -176,6 +212,11 @@ public final class Models {
         public JSONObject toJson() throws JSONException {
             JSONObject obj = new JSONObject();
             obj.put("overallScore", overallScore);
+            obj.put("correctnessScore", correctnessScore);
+            obj.put("complexityScore", complexityScore);
+            obj.put("edgeCasesScore", edgeCasesScore);
+            obj.put("communicationScore", communicationScore);
+            obj.put("isOptimal", isOptimal);
             obj.put("userComplexity", userComplexity);
             obj.put("optimalComplexity", optimalComplexity);
             obj.put("missedEdgeCases", new JSONArray(missedEdgeCases));

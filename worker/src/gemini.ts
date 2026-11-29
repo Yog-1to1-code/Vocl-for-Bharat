@@ -281,6 +281,12 @@ export interface AutopsyGradingResult {
   gradingError?: string;
 }
 
+function clampRubricScore(value: unknown, fallback = 0): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(0, Math.min(10, Math.round(num * 2) / 2));
+}
+
 export async function generateAutopsyScorecard(
   env: Env,
   problem: Problem,
@@ -291,15 +297,20 @@ export async function generateAutopsyScorecard(
     return {
       scorecard: {
         overallScore: 0,
+        correctnessScore: 0,
+        complexityScore: 0,
+        edgeCasesScore: 0,
+        communicationScore: 0,
+        isOptimal: false,
         userComplexity: 'Not established',
         optimalComplexity: problem.optimalComplexity,
         missedEdgeCases: problem.expectedEdgeCases.slice(0, 3),
         logicIssues: ['Session ended before an approach was articulated.'],
         hintsUsed: 0,
         communicationFeedback:
-          'Try speaking through your initial brute-force idea first, then refine complexity.',
+          'Next time, try walking through your initial brute-force idea out loud before refining complexity.',
         summary:
-          'No spoken solution was captured in this drill. Restart the session and talk through your data structures and constraints step by step.',
+          'You ended this drill before articulating a spoken approach. Next time, start by stating your baseline data structure and time complexity step by step.',
       },
     };
   }
@@ -310,6 +321,11 @@ export async function generateAutopsyScorecard(
     type: 'OBJECT',
     properties: {
       overallScore: { type: 'NUMBER' },
+      correctnessScore: { type: 'NUMBER' },
+      complexityScore: { type: 'NUMBER' },
+      edgeCasesScore: { type: 'NUMBER' },
+      communicationScore: { type: 'NUMBER' },
+      isOptimal: { type: 'BOOLEAN' },
       userComplexity: { type: 'STRING' },
       optimalComplexity: { type: 'STRING' },
       missedEdgeCases: { type: 'ARRAY', items: { type: 'STRING' } },
@@ -320,6 +336,11 @@ export async function generateAutopsyScorecard(
     },
     required: [
       'overallScore',
+      'correctnessScore',
+      'complexityScore',
+      'edgeCasesScore',
+      'communicationScore',
+      'isOptimal',
       'userComplexity',
       'optimalComplexity',
       'missedEdgeCases',
@@ -337,36 +358,42 @@ export async function generateAutopsyScorecard(
       prompt,
       schema,
       {
-        maxOutputTokens: 450,
+        maxOutputTokens: 520,
         temperature: 0.2,
         thinkingLevel: 'LOW',
         timeoutMs: 25000,
         retries: 1,
       }
     );
-    const clampedScore = Math.max(
-      0,
-      Math.min(10, Math.round((Number(raw.overallScore) || 0) * 2) / 2)
-    );
+    const overallScore = clampRubricScore(raw.overallScore, 0);
+    const correctnessScore = clampRubricScore(raw.correctnessScore, overallScore);
+    const complexityScore = clampRubricScore(raw.complexityScore, overallScore);
+    const edgeCasesScore = clampRubricScore(raw.edgeCasesScore, overallScore);
+    const communicationScore = clampRubricScore(raw.communicationScore, overallScore);
 
     return {
       scorecard: {
-        overallScore: clampedScore,
+        overallScore,
+        correctnessScore,
+        complexityScore,
+        edgeCasesScore,
+        communicationScore,
+        isOptimal: Boolean(raw.isOptimal),
         userComplexity: raw.userComplexity || 'Not stated',
         optimalComplexity: raw.optimalComplexity || problem.optimalComplexity,
         missedEdgeCases: Array.isArray(raw.missedEdgeCases)
-          ? raw.missedEdgeCases.slice(0, 6)
+          ? raw.missedEdgeCases.slice(0, 3)
           : [],
         logicIssues: Array.isArray(raw.logicIssues)
-          ? raw.logicIssues.slice(0, 6)
+          ? raw.logicIssues.slice(0, 4)
           : [],
         hintsUsed: Math.max(0, Math.floor(Number(raw.hintsUsed) || 0)),
         communicationFeedback:
           raw.communicationFeedback ||
-          'Keep articulating your invariants and complexity clearly before diving into details.',
+          'Keep stating your invariants and Big-O bounds clearly before diving into implementation details.',
         summary:
           raw.summary ||
-          `Completed ${problem.title} drill in ${durationSec}s. Review the optimal complexity and edge cases above.`,
+          `You completed the ${problem.title} drill in ${durationSec}s. Next time, tighten your complexity proof and call out boundary edge cases proactively.`,
       },
     };
   } catch (err) {
@@ -381,6 +408,11 @@ export async function generateAutopsyScorecard(
       gradingError: safeErr,
       scorecard: {
         overallScore: 5,
+        correctnessScore: 5,
+        complexityScore: 5,
+        edgeCasesScore: 5,
+        communicationScore: 5,
+        isOptimal: false,
         userComplexity: 'Unable to grade automatically',
         optimalComplexity: problem.optimalComplexity,
         missedEdgeCases: problem.expectedEdgeCases.slice(0, 3),
@@ -388,7 +420,7 @@ export async function generateAutopsyScorecard(
         hintsUsed: 0,
         communicationFeedback:
           'Your transcript was saved; retry or review the optimal solution below.',
-        summary: `Session recorded for ${problem.title} (${durationSec}s), but automated scoring timed out.`,
+        summary: `Your session for ${problem.title} (${durationSec}s) was recorded, but automated scoring timed out. Next time, retry grading or compare against the optimal target below.`,
       },
     };
   }

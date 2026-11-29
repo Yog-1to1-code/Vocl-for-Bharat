@@ -20,6 +20,7 @@ interface PocketCallScreenProps {
   paused: boolean;
   ending: boolean;
   error: string | null;
+  remainingSeconds?: number | null;
   onToggleMute: () => void;
   onTogglePause: () => void;
   onAskHint: () => void;
@@ -55,6 +56,7 @@ export function PocketCallScreen({
   paused,
   ending,
   error,
+  remainingSeconds = null,
   onToggleMute,
   onTogglePause,
   onAskHint,
@@ -62,6 +64,8 @@ export function PocketCallScreen({
 }: PocketCallScreenProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [showBrief, setShowBrief] = useState(false);
+  const [quotaAutoEnding, setQuotaAutoEnding] = useState(false);
+  const autoEndFiredRef = useRef(false);
   const captionRef = useRef<HTMLDivElement | null>(null);
 
   // Start timer ONLY after Gemini connects AND delivers its first audio chunk
@@ -72,6 +76,23 @@ export function PocketCallScreen({
     }, 1000);
     return () => window.clearInterval(id);
   }, [timerStarted, paused, ending]);
+
+  // Gracefully auto-end and grade when daily free quota hits 0
+  useEffect(() => {
+    if (
+      remainingSeconds === null ||
+      ending ||
+      autoEndFiredRef.current ||
+      !timerStarted
+    ) {
+      return;
+    }
+    if (elapsedSec >= remainingSeconds) {
+      autoEndFiredRef.current = true;
+      setQuotaAutoEnding(true);
+      onEndAndGrade(elapsedSec);
+    }
+  }, [elapsedSec, remainingSeconds, ending, timerStarted, onEndAndGrade]);
 
   // Smoothly keep the latest streamed caption lines in view
   useEffect(() => {
@@ -193,6 +214,21 @@ export function PocketCallScreen({
               </p>
             )}
           </div>
+
+          {quotaAutoEnding && (
+            <div className="quota-notice-pill">
+              Daily 15-minute free limit reached — grading your drill now…
+            </div>
+          )}
+
+          {!quotaAutoEnding &&
+            remainingSeconds !== null &&
+            remainingSeconds - elapsedSec <= 60 &&
+            remainingSeconds - elapsedSec > 0 && (
+              <div className="quota-notice-pill mono">
+                {remainingSeconds - elapsedSec}s left in today&apos;s free quota
+              </div>
+            )}
 
           {error && <div className="error-banner compact-error">{error}</div>}
         </main>
