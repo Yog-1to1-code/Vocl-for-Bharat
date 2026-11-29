@@ -86,8 +86,11 @@ public class ProblemBriefActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.tvMetricTarget)).setText(targetAndSpace[0]);
         ((TextView) findViewById(R.id.tvMetricSpace)).setText(targetAndSpace[1]);
 
-        ((TextView) findViewById(R.id.tvBriefCategoryTag))
-                .setText("● " + problem.category.toUpperCase(Locale.US));
+        String catLabel = "● " + problem.category.toUpperCase(Locale.US);
+        if (problem.leetcodeNumber != null && problem.leetcodeNumber > 0) {
+            catLabel = catLabel + " · LC #" + problem.leetcodeNumber;
+        }
+        ((TextView) findViewById(R.id.tvBriefCategoryTag)).setText(catLabel);
 
         StringBuilder constraintsSb = new StringBuilder();
         for (int i = 0; i < problem.constraints.size(); i++) {

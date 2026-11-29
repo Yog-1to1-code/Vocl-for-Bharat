@@ -5,6 +5,7 @@ export type ClientPlatform = 'web' | 'android';
 export interface Problem {
   id: string;
   title: string;
+  leetcodeNumber?: number;
   category: ProblemCategory;
   difficulty: ProblemDifficulty;
   estimatedMinutes: number;

@@ -25,6 +25,7 @@ public final class Models {
     public static class Problem {
         public String id;
         public String title;
+        public Integer leetcodeNumber;
         public String category;
         public String difficulty;
         public int estimatedMinutes;
@@ -39,6 +40,8 @@ public final class Models {
             Problem p = new Problem();
             p.id = obj.optString("id", "");
             p.title = obj.optString("title", "");
+            int lcNum = obj.optInt("leetcodeNumber", -1);
+            p.leetcodeNumber = lcNum > 0 ? lcNum : null;
             p.category = obj.optString("category", "DSA");
             p.difficulty = obj.optString("difficulty", "Medium");
             p.estimatedMinutes = obj.optInt("estimatedMinutes", 10);
@@ -55,6 +58,9 @@ public final class Models {
             JSONObject obj = new JSONObject();
             obj.put("id", id);
             obj.put("title", title);
+            if (leetcodeNumber != null) {
+                obj.put("leetcodeNumber", leetcodeNumber);
+            }
             obj.put("category", category);
             obj.put("difficulty", difficulty);
             obj.put("estimatedMinutes", estimatedMinutes);

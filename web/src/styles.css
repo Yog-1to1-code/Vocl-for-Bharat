@@ -753,6 +753,32 @@ input {
   letter-spacing: -0.012em;
   color: #ffffff;
   line-height: 1.3;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.lc-num-label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--vocl-text-dim);
+  flex-shrink: 0;
+}
+
+.brief-eyebrow-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lc-brief-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--vocl-text-muted);
+  background: var(--vocl-surface-chip);
+  border: 1px solid var(--vocl-border);
+  padding: 2px 8px;
+  border-radius: 6px;
 }
 
 .focused-row-meta {

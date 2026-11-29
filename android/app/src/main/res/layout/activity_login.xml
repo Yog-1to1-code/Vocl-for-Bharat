@@ -220,10 +220,25 @@
                     android:orientation="horizontal">
 
                     <Button
-                        android:id="@+id/btnEmailSignIn"
+                        android:id="@+id/btnEmailSignUp"
                         android:layout_width="0dp"
                         android:layout_height="46dp"
                         android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_input_field"
+                        android:stateListAnimator="@null"
+                        android:text="Sign Up"
+                        android:textAllCaps="false"
+                        android:textColor="@color/vocl_text_primary"
+                        android:textSize="14.5sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="@null" />
+
+                    <Button
+                        android:id="@+id/btnEmailSignIn"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_pill_white"
                         android:backgroundTint="@color/vocl_green"
@@ -234,21 +249,6 @@
                         android:textSize="14.5sp"
                         android:textStyle="bold"
                         app:backgroundTint="@color/vocl_green" />
-
-                    <Button
-                        android:id="@+id/btnEmailSignUp"
-                        android:layout_width="0dp"
-                        android:layout_height="46dp"
-                        android:layout_marginStart="6dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_input_field"
-                        android:stateListAnimator="@null"
-                        android:text="Sign Up"
-                        android:textAllCaps="false"
-                        android:textColor="@color/vocl_text_primary"
-                        android:textSize="14.5sp"
-                        android:textStyle="bold"
-                        app:backgroundTint="@null" />
                 </LinearLayout>
             </LinearLayout>
 

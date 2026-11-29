@@ -105,7 +105,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:background="@android:color/transparent"
-                    android:hint="Search drills..."
+                    android:hint="Search drills or #146..."
                     android:imeOptions="actionSearch"
                     android:importantForAutofill="no"
                     android:inputType="text"

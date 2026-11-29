@@ -263,9 +263,28 @@ public class DrillsFragment extends Fragment {
                 ? orderFeatured(allProblems)
                 : allProblems;
         List<Models.Problem> filtered = new ArrayList<>();
+        String numericQuery = searchQuery.replaceFirst("^(?:lc\\s*#?|#)", "").trim();
+        boolean isPureDigits = !numericQuery.isEmpty() && numericQuery.matches("\\d+");
+
         for (Models.Problem p : source) {
             boolean matchesCat = "All".equals(selectedCategory) || selectedCategory.equalsIgnoreCase(p.category);
+            boolean matchesLc = p.leetcodeNumber != null && (
+                    (isPureDigits && String.valueOf(p.leetcodeNumber).equals(numericQuery))
+                    || ("#" + p.leetcodeNumber).contains(searchQuery)
+                    || ("lc " + p.leetcodeNumber).contains(searchQuery)
+            );
+            boolean matchesTags = false;
+            if (!searchQuery.isEmpty() && p.tags != null) {
+                for (String tag : p.tags) {
+                    if (tag != null && tag.toLowerCase(Locale.US).contains(searchQuery)) {
+                        matchesTags = true;
+                        break;
+                    }
+                }
+            }
             boolean matchesSearch = searchQuery.isEmpty()
+                    || matchesLc
+                    || matchesTags
                     || (p.title != null && p.title.toLowerCase(Locale.US).contains(searchQuery))
                     || (p.category != null && p.category.toLowerCase(Locale.US).contains(searchQuery))
                     || (p.id != null && p.id.toLowerCase(Locale.US).contains(searchQuery));

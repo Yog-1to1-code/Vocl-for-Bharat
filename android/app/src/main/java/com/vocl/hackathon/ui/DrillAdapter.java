@@ -61,6 +61,12 @@ public class DrillAdapter extends RecyclerView.Adapter<DrillAdapter.DrillViewHol
         Models.Problem p = items.get(position);
         holder.tvTitle.setText(p.title);
         holder.tvCategory.setText(p.category);
+        if (p.leetcodeNumber != null && p.leetcodeNumber > 0) {
+            holder.tvLcNumber.setText("#" + p.leetcodeNumber);
+            holder.tvLcNumber.setVisibility(View.VISIBLE);
+        } else {
+            holder.tvLcNumber.setVisibility(View.GONE);
+        }
         holder.tvDuration.setText(p.estimatedMinutes + "m");
 
         if ("Easy".equalsIgnoreCase(p.difficulty)) {
@@ -95,6 +101,7 @@ public class DrillAdapter extends RecyclerView.Adapter<DrillAdapter.DrillViewHol
     static class DrillViewHolder extends RecyclerView.ViewHolder {
         final TextView tvTitle;
         final TextView tvCategory;
+        final TextView tvLcNumber;
         final TextView tvDuration;
         final TextView tvScoreBadge;
         final ImageView ivDifficultyDot;
@@ -104,6 +111,7 @@ public class DrillAdapter extends RecyclerView.Adapter<DrillAdapter.DrillViewHol
             super(itemView);
             tvTitle = itemView.findViewById(R.id.tvDrillTitle);
             tvCategory = itemView.findViewById(R.id.tvDrillCategory);
+            tvLcNumber = itemView.findViewById(R.id.tvDrillLcNumber);
             tvDuration = itemView.findViewById(R.id.tvDrillDuration);
             tvScoreBadge = itemView.findViewById(R.id.tvDrillScoreBadge);
             ivDifficultyDot = itemView.findViewById(R.id.ivDifficultyDot);

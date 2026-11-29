@@ -2010,6 +2010,13 @@ const FEATURED_ORDER = [
   'cs-os-deadlocks',
 ];
 
+const BASE_DSA_SLUG_OVERRIDES = {
+  'dsa-median-two-sorted-arrays': 'median-of-two-sorted-arrays',
+  'dsa-coin-change-min-coins': 'coin-change',
+  'dsa-lca-binary-tree': 'lowest-common-ancestor-of-a-binary-tree',
+  'dsa-serialize-deserialize-binary-tree': 'serialize-and-deserialize-binary-tree',
+};
+
 function slugToId(slug) {
   return `dsa-${slug}`;
 }
@@ -2041,6 +2048,13 @@ function validateProblem(p, seenIds) {
   if (!['Easy', 'Medium', 'Hard'].includes(p.difficulty)) {
     throw new Error(`Problem "${p.id}" has invalid difficulty: ${p.difficulty}`);
   }
+  if (p.category === 'DSA') {
+    if (!Number.isInteger(p.leetcodeNumber) || p.leetcodeNumber <= 0) {
+      throw new Error(`DSA problem "${p.id}" missing valid integer leetcodeNumber: ${p.leetcodeNumber}`);
+    }
+  } else if (p.leetcodeNumber !== undefined && p.leetcodeNumber !== null) {
+    throw new Error(`Non-DSA problem "${p.id}" must not define leetcodeNumber`);
+  }
   if (p.prompt.includes('`') || p.prompt.includes('$')) {
     throw new Error(`Problem "${p.id}" prompt contains disallowed Markdown/LaTeX characters`);
   }
@@ -2058,17 +2072,49 @@ async function main() {
     throw new Error(`Empty or invalid ${LEETCODE_RAW_PATH}. Run scripts/fetch_leetcode.mjs first.`);
   }
 
+  const allBySlug = new Map();
   const freeBySlug = new Map();
   for (const item of rawLeetcode) {
-    if (!item.paidOnly && item.titleSlug) {
-      freeBySlug.set(item.titleSlug, item);
+    if (item.titleSlug) {
+      allBySlug.set(item.titleSlug, item);
+      if (!item.paidOnly) {
+        freeBySlug.set(item.titleSlug, item);
+      }
     }
   }
 
   const allCuratedIds = new Set(CURATED_LEETCODE_SPECS.map((s) => slugToId(s.slug)));
 
   // Preserve all original non-curated drills (original 32: 14 DSA + 6 SD + 6 DevOps + 6 CS)
-  const baseProblems = existingProblems.filter((p) => !allCuratedIds.has(p.id));
+  // and enrich base DSA drills with exact LeetCode frontendId numbers.
+  const baseProblems = existingProblems
+    .filter((p) => !allCuratedIds.has(p.id))
+    .map((p) => {
+      if (p.category !== 'DSA') {
+        const { leetcodeNumber: _omit, ...rest } = p;
+        return rest;
+      }
+      const slug = BASE_DSA_SLUG_OVERRIDES[p.id] || p.id.replace(/^dsa-/, '');
+      const lc = allBySlug.get(slug);
+      if (!lc) {
+        throw new Error(`Base DSA drill "${p.id}" (slug "${slug}") not found in ${LEETCODE_RAW_PATH}`);
+      }
+      const lcNum = Number.parseInt(lc.frontendId, 10);
+      return {
+        id: p.id,
+        title: p.title,
+        leetcodeNumber: lcNum,
+        category: p.category,
+        difficulty: p.difficulty,
+        estimatedMinutes: p.estimatedMinutes,
+        tags: p.tags,
+        prompt: p.prompt,
+        constraints: p.constraints,
+        optimalComplexity: p.optimalComplexity,
+        expectedEdgeCases: p.expectedEdgeCases,
+        socraticHints: p.socraticHints,
+      };
+    });
   const baseIds = new Set(baseProblems.map((p) => p.id));
 
   const enrichedCurated = [];
@@ -2097,6 +2143,7 @@ async function main() {
     enrichedCurated.push({
       id,
       title: lc.title,
+      leetcodeNumber: Number.parseInt(lc.frontendId, 10),
       category: 'DSA',
       difficulty: lc.difficulty,
       estimatedMinutes: spec.estimatedMinutes,

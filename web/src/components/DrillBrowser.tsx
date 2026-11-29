@@ -97,7 +97,18 @@ export function DrillBrowser({
       if (category !== 'All' && p.category !== category) return false;
       if (difficulty !== 'All' && p.difficulty !== difficulty) return false;
       if (!q) return true;
+      const numericQ = q.replace(/^(?:lc\s*#?|#)/i, '').trim();
+      const matchesLcNumber =
+        p.leetcodeNumber !== undefined &&
+        numericQ.length > 0 &&
+        /^\d+$/.test(numericQ) &&
+        String(p.leetcodeNumber) === numericQ;
+      const matchesLcPrefix =
+        p.leetcodeNumber !== undefined &&
+        (`#${p.leetcodeNumber}`.includes(q) || `lc ${p.leetcodeNumber}`.includes(q));
       return (
+        matchesLcNumber ||
+        matchesLcPrefix ||
         p.title.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
         p.tags.some((t) => t.toLowerCase().includes(q))
@@ -166,7 +177,7 @@ export function DrillBrowser({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search drills, topics, or tags…"
+              placeholder="Search drills, #146, topics, or tags…"
               aria-label="Search interview drills"
             />
             {!query && <kbd className="search-kbd">/</kbd>}
@@ -223,7 +234,14 @@ export function DrillBrowser({
                 onClick={() => onSelectProblem(problem)}
               >
                 <div className="focused-row-left">
-                  <span className="focused-row-title">{problem.title}</span>
+                  <span className="focused-row-title">
+                    {problem.leetcodeNumber !== undefined && (
+                      <span className="lc-num-label mono">
+                        #{problem.leetcodeNumber}
+                      </span>
+                    )}
+                    {problem.title}
+                  </span>
                   <div className="focused-row-meta">
                     <span className="focused-row-cat">{problem.category}</span>
                     {problem.tags.slice(0, 2).map((tag) => (

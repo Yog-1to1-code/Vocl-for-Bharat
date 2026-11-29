@@ -2,6 +2,7 @@
   {
     "id": "dsa-longest-palindromic-substring",
     "title": "Longest Palindromic Substring",
+    "leetcodeNumber": 5,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 10,
@@ -96,6 +97,7 @@
   {
     "id": "dsa-lru-cache",
     "title": "Design LRU Cache",
+    "leetcodeNumber": 146,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 12,
@@ -281,6 +283,7 @@
   {
     "id": "dsa-trapping-rain-water",
     "title": "Trapping Rain Water",
+    "leetcodeNumber": 42,
     "category": "DSA",
     "difficulty": "Hard",
     "estimatedMinutes": 12,
@@ -311,6 +314,7 @@
   {
     "id": "dsa-course-schedule",
     "title": "Course Schedule (Cycle Detection)",
+    "leetcodeNumber": 207,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 10,
@@ -342,6 +346,7 @@
   {
     "id": "dsa-median-two-sorted-arrays",
     "title": "Median of Two Sorted Arrays",
+    "leetcodeNumber": 4,
     "category": "DSA",
     "difficulty": "Hard",
     "estimatedMinutes": 14,
@@ -372,6 +377,7 @@
   {
     "id": "dsa-koko-eating-bananas",
     "title": "Koko Eating Bananas (Binary Search on Answer)",
+    "leetcodeNumber": 875,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,
@@ -403,6 +409,7 @@
   {
     "id": "dsa-subarray-sum-equals-k",
     "title": "Subarray Sum Equals K",
+    "leetcodeNumber": 560,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,
@@ -434,6 +441,7 @@
   {
     "id": "dsa-merge-k-sorted-lists",
     "title": "Merge K Sorted Linked Lists",
+    "leetcodeNumber": 23,
     "category": "DSA",
     "difficulty": "Hard",
     "estimatedMinutes": 11,
@@ -465,6 +473,7 @@
   {
     "id": "dsa-sliding-window-maximum",
     "title": "Sliding Window Maximum",
+    "leetcodeNumber": 239,
     "category": "DSA",
     "difficulty": "Hard",
     "estimatedMinutes": 11,
@@ -495,6 +504,7 @@
   {
     "id": "dsa-coin-change-min-coins",
     "title": "Coin Change (Minimum Coins)",
+    "leetcodeNumber": 322,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 10,
@@ -526,6 +536,7 @@
   {
     "id": "dsa-lca-binary-tree",
     "title": "Lowest Common Ancestor of a Binary Tree",
+    "leetcodeNumber": 236,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,
@@ -556,6 +567,7 @@
   {
     "id": "dsa-word-ladder",
     "title": "Word Ladder (Shortest Transformation)",
+    "leetcodeNumber": 127,
     "category": "DSA",
     "difficulty": "Hard",
     "estimatedMinutes": 12,
@@ -588,6 +600,7 @@
   {
     "id": "dsa-rotting-oranges",
     "title": "Rotting Oranges (Multi-Source BFS)",
+    "leetcodeNumber": 994,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,
@@ -617,6 +630,7 @@
   {
     "id": "dsa-serialize-deserialize-binary-tree",
     "title": "Serialize and Deserialize Binary Tree",
+    "leetcodeNumber": 297,
     "category": "DSA",
     "difficulty": "Hard",
     "estimatedMinutes": 12,
@@ -990,6 +1004,7 @@
   {
     "id": "dsa-two-sum",
     "title": "Two Sum",
+    "leetcodeNumber": 1,
     "category": "DSA",
     "difficulty": "Easy",
     "estimatedMinutes": 7,
@@ -1021,6 +1036,7 @@
   {
     "id": "dsa-product-of-array-except-self",
     "title": "Product of Array Except Self",
+    "leetcodeNumber": 238,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,
@@ -1051,6 +1067,7 @@
   {
     "id": "dsa-longest-consecutive-sequence",
     "title": "Longest Consecutive Sequence",
+    "leetcodeNumber": 128,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 10,
@@ -1082,6 +1099,7 @@
   {
     "id": "dsa-3sum",
     "title": "3Sum",
+    "leetcodeNumber": 15,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 11,
@@ -1113,6 +1131,7 @@
   {
     "id": "dsa-container-with-most-water",
     "title": "Container With Most Water",
+    "leetcodeNumber": 11,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,
@@ -1144,6 +1163,7 @@
   {
     "id": "dsa-longest-substring-without-repeating-characters",
     "title": "Longest Substring Without Repeating Characters",
+    "leetcodeNumber": 3,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,
@@ -1175,6 +1195,7 @@
   {
     "id": "dsa-minimum-window-substring",
     "title": "Minimum Window Substring",
+    "leetcodeNumber": 76,
     "category": "DSA",
     "difficulty": "Hard",
     "estimatedMinutes": 13,
@@ -1206,6 +1227,7 @@
   {
     "id": "dsa-search-in-rotated-sorted-array",
     "title": "Search in Rotated Sorted Array",
+    "leetcodeNumber": 33,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 10,
@@ -1236,6 +1258,7 @@
   {
     "id": "dsa-daily-temperatures",
     "title": "Daily Temperatures",
+    "leetcodeNumber": 739,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,
@@ -1267,6 +1290,7 @@
   {
     "id": "dsa-largest-rectangle-in-histogram",
     "title": "Largest Rectangle in Histogram",
+    "leetcodeNumber": 84,
     "category": "DSA",
     "difficulty": "Hard",
     "estimatedMinutes": 13,
@@ -1298,6 +1322,7 @@
   {
     "id": "dsa-linked-list-cycle",
     "title": "Linked List Cycle",
+    "leetcodeNumber": 141,
     "category": "DSA",
     "difficulty": "Easy",
     "estimatedMinutes": 7,
@@ -1328,6 +1353,7 @@
   {
     "id": "dsa-validate-binary-search-tree",
     "title": "Validate Binary Search Tree",
+    "leetcodeNumber": 98,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 10,
@@ -1359,6 +1385,7 @@
   {
     "id": "dsa-binary-tree-maximum-path-sum",
     "title": "Binary Tree Maximum Path Sum",
+    "leetcodeNumber": 124,
     "category": "DSA",
     "difficulty": "Hard",
     "estimatedMinutes": 13,
@@ -1390,6 +1417,7 @@
   {
     "id": "dsa-number-of-islands",
     "title": "Number of Islands",
+    "leetcodeNumber": 200,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,
@@ -1421,6 +1449,7 @@
   {
     "id": "dsa-find-median-from-data-stream",
     "title": "Find Median from Data Stream",
+    "leetcodeNumber": 295,
     "category": "DSA",
     "difficulty": "Hard",
     "estimatedMinutes": 11,
@@ -1452,6 +1481,7 @@
   {
     "id": "dsa-implement-trie-prefix-tree",
     "title": "Implement Trie (Prefix Tree)",
+    "leetcodeNumber": 208,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,
@@ -1483,6 +1513,7 @@
   {
     "id": "dsa-longest-increasing-subsequence",
     "title": "Longest Increasing Subsequence",
+    "leetcodeNumber": 300,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 11,
@@ -1514,6 +1545,7 @@
   {
     "id": "dsa-merge-intervals",
     "title": "Merge Intervals",
+    "leetcodeNumber": 56,
     "category": "DSA",
     "difficulty": "Medium",
     "estimatedMinutes": 9,

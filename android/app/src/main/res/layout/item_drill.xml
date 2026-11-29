@@ -50,6 +50,18 @@
                     android:textSize="11.5sp" />
 
                 <TextView
+                    android:id="@+id/tvDrillLcNumber"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="monospace"
+                    android:text="#146"
+                    android:textColor="@color/vocl_text_dim"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/tvDrillDuration"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

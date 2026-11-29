@@ -106,7 +106,14 @@ export function ProblemBrief({
         <article className="brief-left-col">
           <div className="brief-headline-row">
             <div>
-              <span className="cat-green">● {problem.category.toUpperCase()}</span>
+              <div className="brief-eyebrow-row">
+                <span className="cat-green">● {problem.category.toUpperCase()}</span>
+                {problem.leetcodeNumber !== undefined && (
+                  <span className="lc-brief-tag mono">
+                    LC #{problem.leetcodeNumber}
+                  </span>
+                )}
+              </div>
               <h1 className="brief-title">{problem.title}</h1>
             </div>
             <span
