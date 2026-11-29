@@ -193,7 +193,7 @@ async function handleStartSession(
       {
         error: 'daily_limit_reached',
         message:
-          "You've used your 15 minutes of free drills today. Your quota resets tomorrow.",
+          "You've used your 10 minutes of free drills today. Your quota resets tomorrow.",
         quota,
       },
       429,

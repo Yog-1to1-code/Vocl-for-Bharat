@@ -130,7 +130,7 @@ export async function startSession(
     if (res.status === 429 && errBody.error === 'daily_limit_reached') {
       throw new Error(
         errBody.message ||
-          "You've used your 15 minutes of free drills today. Your quota resets tomorrow."
+          "You've used your 10 minutes of free drills today. Your quota resets tomorrow."
       );
     }
     throw new Error(

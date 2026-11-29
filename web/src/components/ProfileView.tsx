@@ -24,7 +24,7 @@ export function ProfileView({
   authUser,
   onSignOut,
 }: ProfileViewProps) {
-  const quotaLimit = Math.max(1, quota?.dailyLimitSeconds ?? 900);
+  const quotaLimit = Math.max(1, quota?.dailyLimitSeconds ?? 600);
   const quotaRemaining = quota?.remainingSeconds ?? 0;
   const quotaPct = quota
     ? quota.isUnlimited

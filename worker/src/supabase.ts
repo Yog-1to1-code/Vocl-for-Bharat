@@ -7,7 +7,7 @@ import type {
   TranscriptTurn,
 } from './types';
 
-const DEFAULT_DAILY_LIMIT_SECONDS = 900; // 15 minutes/day
+const DEFAULT_DAILY_LIMIT_SECONDS = 600; // 10 minutes/day
 
 export interface AuthenticatedUser {
   userId: string;

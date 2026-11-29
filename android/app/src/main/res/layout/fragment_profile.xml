@@ -125,7 +125,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="6dp"
                     android:layout_marginTop="14dp"
-                    android:max="900"
+                    android:max="600"
                     android:progress="0"
                     android:progressDrawable="@drawable/progress_green" />
 
@@ -135,7 +135,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:fontFamily="monospace"
-                    android:text="15 min free per day · resets at midnight IST"
+                    android:text="10 min free per day · resets at midnight IST"
                     android:textColor="@color/vocl_text_muted"
                     android:textSize="12.5sp" />
             </LinearLayout>

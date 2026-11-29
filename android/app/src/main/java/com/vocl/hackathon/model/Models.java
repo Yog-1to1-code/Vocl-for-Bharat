@@ -78,14 +78,14 @@ public final class Models {
         public boolean isUnlimited;
         public int usedSeconds;
         public Integer remainingSeconds;
-        public int dailyLimitSeconds = 900;
+        public int dailyLimitSeconds = 600;
 
         public static QuotaStatus fromJson(JSONObject obj) {
             QuotaStatus q = new QuotaStatus();
             if (obj == null) return q;
             q.isUnlimited = obj.optBoolean("isUnlimited", false);
             q.usedSeconds = obj.optInt("usedSeconds", 0);
-            q.dailyLimitSeconds = obj.optInt("dailyLimitSeconds", 900);
+            q.dailyLimitSeconds = obj.optInt("dailyLimitSeconds", 600);
             if (!q.isUnlimited && !obj.isNull("remainingSeconds")) {
                 q.remainingSeconds = obj.optInt("remainingSeconds", Math.max(0, q.dailyLimitSeconds - q.usedSeconds));
             } else {
