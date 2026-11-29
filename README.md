@@ -1,203 +1,178 @@
-# Vocl — Voice-First AI Technical Interview Simulator (Build for Bharat Hackathon)
+# Vocl — Voice-First Socratic Technical Interview Simulator for India
 
-**Vocl** is a hands-free, eyes-free, Socratic AI technical interview simulator built for Indian engineering students and developers practicing during daily commutes in **Indian English and Hinglish**.
+**Vocl** is a hands-free, eyes-free, Socratic AI technical interview simulator built for Indian engineering students and developers — supporting natural **Indian English & Hinglish** code-switching, **instant barge-in**, **Android Pocket Mode**, and a **4-dimension Autopsy Scorecard**.
 
-> Isolated public-ready monorepo for the Scaler Wispr Flow "Build for Bharat" Hackathon (Round 2). Zero hardcoded secrets or API keys anywhere in the codebase.
-
----
-
-## Quick Start (`docker compose up`)
-
-Run the web UI locally on **http://localhost:3000** with zero `.env` setup required (boots into Local Preview Mode using the bundled 50-drill catalog; copy `.env.example` to `.env` to enable Supabase Auth and live Gemini voice sessions):
-
-```bash
-docker compose up --build
-```
-
-- **Live Web Demo:** https://vocl-demo.pages.dev
-- **Evaluator Login:** `judges@vocl.live` / `Judges123` (unlimited daily quota)
-- **Android Pocket Mode APK:** https://github.com/Yog-1to1-code/Vocl-for-Bharat/releases/latest
+> Built for **Scaler × Wispr Flow "Build for Bharat" (Round 2: Inclusive Education)**. Zero hardcoded secrets or API keys anywhere in the repository.
 
 ---
 
-## Architecture
+### Evaluator Quick-Start
+
+| Resource | Access | Notes |
+| :--- | :--- | :--- |
+| **Live Web App** | https://vocl-demo.pages.dev | Cloudflare Pages (OLED-black Apple HIG UI) |
+| **Android Pocket Mode APK** | [Latest GitHub Release](https://github.com/Yog-1to1-code/Vocl-for-Bharat/releases/latest) | Pure Java + XML Views (`minSdk 26`, Foreground Service + WakeLock) |
+| **Unlimited Evaluator Login** | `judges@vocl.live` / `Judges123` | DB-level `is_unlimited = true` override (standard accounts capped at 10 min/day) |
+| **Zero-Secret Local Run** | `docker compose up` → http://localhost:3000 | Boots in ~13s with **no `.env` file** into Local Preview Mode |
+
+---
+
+## The Problem & Why Voice-First Matters for Bharat
+
+Millions of Indian engineering students practice Data Structures & Algorithms by typing in silence on LeetCode — then freeze when asked to think out loud, defend time/space complexity, or handle edge cases in live technical interviews.
+
+Typing-first prep misses the hardest part of real interviews: **articulating trade-offs under conversational pressure**. Vocl replaces silent typing with real-time, Socratic voice drills:
+
+- **Natural English & Hinglish:** Candidates can explain approaches in Indian English or mix in Hinglish naturally without rigid command syntax.
+- **Instant Barge-In:** Interrupt the AI interviewer mid-sentence just like a real engineering interview.
+- **Hands-Free Android Pocket Mode:** Lock your screen during a metro, bus, or auto commute while `PocketModeForegroundService` keeps `16 kHz` mic capture and `24 kHz` voice playback alive over Bluetooth or wired headsets.
+- **Socratic Nudging, Never Spoilers:** Instead of handing out answers, Vocl probes brute-force baselines, bottlenecks, and missed edge cases.
+
+---
+
+## System Architecture
 
 ```mermaid
 flowchart LR
     subgraph Clients["Clients (Zero Worker Audio Proxy)"]
-        Web["Web App\n(Cloudflare Pages · Vite + React)\nAudioWorklet 16kHz + WebAudio 24kHz"]
-        Android["Android App\n(Pure Java + XML Views)\nPocketModeForegroundService + WakeLock"]
+        Web["Web App\n(web/ · Vite + React + TS)\nAudioWorklet 16kHz + WebAudio 24kHz"]
+        Android["Android App\n(android/ · Pure Java + XML)\nPocketModeForegroundService + WakeLock"]
     end
 
-    subgraph ControlPlane["Cloudflare Worker (Control Plane)"]
-        Worker["worker/\n/health · /api/problems\n/api/session/start · /api/tool · /api/session/end"]
+    subgraph Edge["Cloudflare Worker Control Plane (worker/)"]
+        API["/api/problems · /api/quota\n/api/session/start · /api/tool · /api/session/end"]
+        Token["Mint Scoped Gemini Ephemeral Token"]
+        Brain["Non-Blocking Deep Brain\nevaluate_approach + Autopsy Grading\n(gemini-3.5-flash-lite)"]
     end
 
-    subgraph Google["Google Gemini API (v1beta)"]
-        Live["Gemini Live WebSocket\n(Ephemeral Token · Direct Audio)"]
-        Eval["Gemini 3.5 Flash Lite\n(Deep Brain Tool + Autopsy Grading)"]
+    subgraph Gemini["Google Gemini API (v1beta)"]
+        Live["Gemini Live WebSocket\n(gemini-3.8-live · Direct Audio)"]
     end
 
-    subgraph Data["Supabase"]
-        DB["Postgres\n(sessions, tool_events, rate_limits)"]
+    subgraph Supabase["Supabase (Auth · Postgres · Storage)"]
+        Auth["Supabase Auth (Email + Google OAuth)"]
+        DB["Postgres\n(sessions, tool_events, user_quotas, daily_usage)"]
         Storage["Private Storage Bucket\n(recordings/*.webm|ogg)"]
     end
 
-    Web & Android -- "1. Start / Tool / End JSON" --> Worker
-    Worker -- "Mint single-use ephemeral token" --> Live
-    Worker -- "evaluate_approach & Autopsy JSON" --> Eval
-    Worker -- "Session & telemetry + Signed Upload URL" --> DB
+    Web & Android -- "1. Auth JWT + Start / Tool / End JSON" --> API
+    API --> Token
+    API --> Brain
+    API -. "ctx.waitUntil async writes" .-> DB
     Web & Android <-- "2. Direct 16kHz↑ / 24kHz↓ PCM + Barge-in" --> Live
-    Web & Android -- "3. Direct PUT Opus Recording (24 kbps)" --> Storage
+    Web & Android -- "3. Direct PUT Opus Recording (16-24 kbps)" --> Storage
+    Web & Android --> Auth
 ```
 
-### Monorepo Layout
+### Why Cloudflare Workers + Direct Ephemeral Tokens (Scalability & Unit Economics)
 
-| Directory | Role |
-| :--- | :--- |
-| `shared/problems.json` | 32 curated technical interview drills across **DSA (14)**, **System Design (6)**, **DevOps (6)**, and **CS Fundamentals (6)** with constraints, edge cases, and progressive Socratic hints. |
-| `supabase/schema.sql` | PostgreSQL schema (`sessions`, `tool_events`, `rate_limits`), RLS lockdown, atomic rate-limit RPC, and private `recordings` Storage bucket setup. |
-| `worker/` | Cloudflare Worker (TypeScript) control plane: rate limiting, Gemini Live `v1beta` ephemeral token minting, Supabase signed upload URLs, non-blocking `evaluate_approach` Deep Brain, and Autopsy Scorecard grading. |
-| `web/` | Cloudflare Pages app (Vite + React + TS) with Tesla/Apple Fitness+ OLED-black UI, `AudioWorklet` 16 kHz PCM capture, 24 kHz jitter-buffered playback with instant barge-in, and direct client-to-Supabase Opus recording upload. |
-| `android/` | Native **Pure Java + XML Views** app (`minSdk 26`, `targetSdk 34`, `compileSdk 34`, Gradle 8.7 / AGP 8.4.0, Java 17 — zero Kotlin/Compose) featuring **True Pocket Mode** (`PocketModeForegroundService` + `PARTIAL_WAKE_LOCK` + Bluetooth/headset `MODE_IN_COMMUNICATION` + hardware AEC/NS) so users can lock their phone screen mid-interview. |
+- **Zero Audio Proxy Bottleneck:** On `POST /api/session/start`, the Worker mints a single-use, short-lived **Gemini Ephemeral Token** and steps completely out of the media path. Real-time `16 kHz` PCM audio streams directly between the client and Gemini Live, eliminating server bandwidth costs and enabling horizontal concurrency.
+- **Global Edge / Low Latency in India:** Sub-millisecond isolate cold starts on Cloudflare's edge network keep `/api/session/start` and `/api/tool` responsive across India without paying for idle VMs.
+- **Zero Dead-Air Tool Calling:** Gemini Live is configured with `behavior: "NON_BLOCKING"` tool declarations and `scheduling: "WHEN_IDLE"` tool responses so `evaluate_approach` runs asynchronously on `gemini-3.5-flash-lite` without pausing or freezing the interviewer mid-sentence.
+- **Non-Blocking Persistence & Cost-Controlled Unit Economics:** Session metadata and tool events are flushed to Supabase via `ctx.waitUntil` off the critical path, while per-account daily voice quotas (`600s` / 10 min/day free cap in `user_quotas` & `daily_usage`) prevent runaway API spend while allowing DB-level `is_unlimited` overrides for evaluators.
 
 ---
 
-## 1. Supabase Setup
+## Verified Production Benchmarks
 
-1. Create a new Supabase project.
-2. Open the **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql).
-   - Creates `sessions`, `tool_events`, and `rate_limits` with Row Level Security enabled (default-deny for `anon`/`authenticated`; accessed only by the Worker via `service_role`).
-   - Creates the atomic `check_and_increment_rate_limit` RPC.
-   - Creates the **private** `recordings` Storage bucket (25 MB limit, `audio/webm` & `audio/ogg`).
-3. Copy your **Project URL** and **Service Role Key** from **Project Settings → API** (never expose the service role key in Web or Android).
+All benchmarks below were executed directly against our live Cloudflare Worker (`https://vocl-for-bharat.aiprojecttester.workers.dev`) and live Gemini + Supabase backends.
+
+### 1. Parallel Live Voice Concurrency (`scripts/live_concurrency_test.mjs`)
+
+Simulates `N` concurrent users running full end-to-end voice interviews in parallel using real `16 kHz` PCM audio (`tests/palindrome_ramble.wav`, `34.93s`, `1,117,658` bytes), including WebSocket handshake, live non-blocking `/api/tool` calls, Supabase Storage audio upload, and gzipped 4-dimension grading:
+
+| Wave | Success Rate | Wall Time | WS Drops | 429s | p50 TTFA (First AI Audio) | p50 Live Tool (`/api/tool`) | p50 Audio PUT | p50 4-Axis Grading (`/api/session/end`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Wave 1 (`N = 3`)** | **3 / 3 (100%)** | `61.4s` | `0` | `0` | `678 ms` | `1436 ms` | `866 ms` | `1896 ms` |
+| **Wave 2 (`N = 5`)** | **5 / 5 (100%)** | `61.4s` | `0` | `0` | `592 ms` | `1545 ms` | `804 ms` | `1885 ms` |
+| **Total (`8 / 8`)** | **100% PASS** | — | **`0`** | **`0`** | **`592 ms` (Wave 2)** | **`1436–1545 ms`** | **`804–866 ms`** | **`1.88 s` (`1885 ms`)** |
+
+### 2. HTTP Control-Plane Stress Test (`scripts/stress_test.mjs`)
+
+**`80 / 80` (100% HTTP `200`, `0` errors)** across four concurrent stages:
+
+| Stage | Endpoint | Concurrency | Status (`200 / 429 / 4xx / 5xx / TO`) | Min | p50 | p95 | Max | Wall |
+|---|---|---:|---|---:|---:|---:|---:|---:|
+| 1 | `GET /api/problems` | `50` | `50 / 0 / 0 / 0 / 0` | `457 ms` | `679 ms` | `1174 ms` | `1796 ms` | `1878 ms` |
+| 2 | `POST /api/session/start` | `15` | `15 / 0 / 0 / 0 / 0` | `844 ms` | `913 ms` | `1428 ms` | `1428 ms` | `1429 ms` |
+| 3 | `POST /api/tool` | `10` | `10 / 0 / 0 / 0 / 0` | `1229 ms` | `1393 ms` | `1721 ms` | `1721 ms` | `1722 ms` |
+| 4 | `POST /api/session/end` (gzip) | `5` | `5 / 0 / 0 / 0 / 0` | `1445 ms` | `1597 ms` | `1944 ms` | `1944 ms` | `1944 ms` |
+
+### Reproduce Benchmarks
+
+```bash
+# 1. HTTP Control-Plane Stress Test (80 concurrent requests)
+JUDGE_CODE=<your_judge_code> node scripts/stress_test.mjs
+
+# 2. Parallel Live Voice Concurrency Test (Wave 1: N=3, Wave 2: N=5)
+JUDGE_CODE=<your_judge_code> node scripts/live_concurrency_test.mjs
+```
 
 ---
 
-## 2. Cloudflare Worker (Backend Control Plane)
+## Curated 50-Drill Problem Bank & 4-Dimension Autopsy Scorecard
 
-```bash
-cd worker
-npm install
-npm run typecheck
-```
+`shared/problems.json` powers both the Web and Android clients (and is served with edge caching from `GET /api/problems` with `X-Catalog-Version: v2-lc-50`):
 
-### Local Development
+| Track | Count | Highlights |
+|---|---:|---|
+| **DSA** | `32` | Curated LeetCode problems with exact problem numbers (e.g., `#5` Longest Palindromic Substring, `#146` LRU Cache), constraints, and optimal Big-O targets |
+| **India-Scale System Design** | `6` | Real-world architectures including **UPI Real-Time Payment Ledger**, **IRCTC Tatkal Queue**, and **Swiggy/Zomato Live Rider Tracking** |
+| **DevOps** | `6` | Production incident drills (e.g., Postgres 99% CPU, Kubernetes crash loops, memory leaks) |
+| **CS Fundamentals** | `6` | OS, Networking, DBMS, and Concurrency deep-dives |
 
-```bash
-cp .dev.vars.example .dev.vars
-# Fill in GEMINI_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, JUDGE_BYPASS_CODE
-npm run dev
-```
+### 4-Dimension Autopsy Scorecard & Grades Analytics
 
-Verify health:
+Every completed drill is graded by `gemini-3.5-flash-lite` into a structured JSON scorecard (`AutopsyScorecard`) evaluating:
 
-```bash
-curl http://localhost:8787/health
-```
+1. **Problem & Approach (`correctnessScore`):** Algorithmic soundness and core data structure / architectural fit.
+2. **Complexity Rigor (`complexityScore`):** Accuracy of stated time & space Big-O (`isOptimal`, `userComplexity` vs. `optimalComplexity`).
+3. **Edge-Case Coverage (`edgeCasesScore`):** Identifying boundary conditions, empty inputs, concurrency hazards, and `missedEdgeCases`.
+4. **Communication (`communicationScore`):** Clarity, structured thinking-out-loud, and `communicationFeedback`.
 
-### Production Deployment
-
-```bash
-cd worker
-npx wrangler secret put GEMINI_API_KEY
-npx wrangler secret put SUPABASE_URL
-npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-npx wrangler secret put JUDGE_BYPASS_CODE   # e.g. SCALER2026
-npm run deploy
-```
-
-> **Swapping Live Models:** Update `GEMINI_LIVE_MODEL` in `worker/wrangler.toml` (defaults to `gemini-3.8-live`; swap to `gemini-2.5-flash-native-audio-dialog` if desired) and redeploy.
-
-> **Judge Bypass:** Judges on shared Wi-Fi can append `?judge=SCALER2026` to the Web App URL (or set `JUDGE_CODE` in Android `local.properties`) to bypass the 5 sessions/hour per-IP limit.
+The **Grades** dashboard visualizes progress with an interactive SVG **Score Progression** area chart (with average reference line and hover scrubbing) alongside a **"Where You Stand"** 4-axis breakdown.
 
 ---
 
-## 3. Web App (Cloudflare Pages)
+## Quick Start (`docker compose up` — Zero Secrets Required)
+
+No `.env` file is required to inspect the UI locally:
 
 ```bash
-cd web
-cp .env.example .env.local
-# Set VITE_API_BASE_URL to your deployed Worker URL
-# Set VITE_APK_RELEASE_URL to your GitHub Releases APK URL
-npm install
-npm run dev
+git clone https://github.com/Yog-1to1-code/Vocl-for-Bharat.git
+cd Vocl-for-Bharat && docker compose up
 ```
 
-### Production Build & Cloudflare Pages Deploy
+- Opens on **http://localhost:3000** (builds in ~13s via multi-stage `web/Dockerfile` + Nginx).
+- When `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` are unset, the app boots cleanly in **Local Preview Mode** with all 50 drills browsable from `shared/problems.json`, and displays `"API key not set"` gracefully if **Start Audio Session** is clicked without keys.
+- To enable full Supabase Auth + live Gemini voice sessions locally, copy `.env.example` to `.env` and fill in your credentials.
 
-```bash
-cd web
-npm run build
-npx wrangler pages deploy dist --project-name vocl-hackathon-web
-```
+### Environment Variables (`.env.example`)
 
-Or connect this GitHub repo in **Cloudflare Pages**:
-- **Root directory:** `web`
-- **Build command:** `npm run build`
-- **Build output directory:** `dist`
-- **Environment variables:** `VITE_API_BASE_URL`, `VITE_APK_RELEASE_URL`
+| Variable | Scope | Purpose | Placeholder |
+| :--- | :--- | :--- | :--- |
+| `GEMINI_API_KEY` | `worker/` | Gemini Live token minting, tool evaluation & grading | `your_gemini_api_key` |
+| `SUPABASE_URL` | `worker/` | Supabase project URL for Auth, DB & Storage | `https://your-project.supabase.co` |
+| `SUPABASE_ANON_KEY` | `worker/` | Supabase anon/public key | `your_supabase_anon_key` |
+| `SUPABASE_SERVICE_ROLE_KEY` | `worker/` | Worker server-side DB & signed upload URLs | `your_service_role_key` |
+| `VITE_API_BASE` / `VITE_API_BASE_URL` | `web/` | Cloudflare Worker base URL | `http://localhost:8787` |
+| `VITE_SUPABASE_URL` | `web/` | Supabase project URL for client Auth | `https://your-project.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | `web/` | Supabase anon key for client Auth | `your_supabase_anon_key` |
 
 ---
 
-## 4. Android App (Pocket Mode Release APK)
-
-### Configure Backend URL
-
-```bash
-cd android
-cp local.properties.example local.properties
-```
-
-Edit `android/local.properties`:
-
-```properties
-API_BASE_URL=https://vocl-hackathon-worker.<your-subdomain>.workers.dev
-JUDGE_CODE=
-```
-
-### Release Signing Guide (`assembleRelease`)
-
-1. Generate a release keystore (keep it out of git — `*.jks` and `keystore.properties` are gitignored):
-
-```bash
-keytool -genkeypair -v \
-  -keystore android/vocl-release.jks \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -alias vocl-hackathon
-```
-
-2. Create `android/keystore.properties`:
-
-```properties
-storeFile=vocl-release.jks
-storePassword=YOUR_STORE_PASSWORD
-keyAlias=vocl-hackathon
-keyPassword=YOUR_KEY_PASSWORD
-```
-
-3. Build the signed release APK (requires **JDK 17** for Gradle 8.7 / AGP 8.4.0):
-
-```bash
-cd android
-# On macOS with Homebrew OpenJDK 17:
-JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home ./gradlew assembleRelease
-# Debug build:
-JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home ./gradlew assembleDebug
-```
-
-4. Locate the signed APK at:
+## Monorepo Structure
 
 ```text
-android/app/build/outputs/apk/release/app-release.apk
+Vocl-for-Bharat/
+├── web/                  # Vite + React + TypeScript SPA (Cloudflare Pages + Dockerfile/Nginx)
+├── worker/               # Cloudflare Worker control plane (ephemeral tokens, /api/tool, grading)
+├── android/              # Native Pure Java + XML Views Android app (Pocket Mode Foreground Service)
+├── shared/               # Single source of truth 50-drill catalog (problems.json)
+├── supabase/
+│   ├── schema.sql        # Base Postgres schema, RLS policies, rate_limits RPC & recordings bucket
+│   └── migrations/       # Per-account user_quotas, daily_usage & 600s/day cap migrations
+├── scripts/              # Catalog curation & live concurrency/stress test harnesses
+├── docker-compose.yml    # Zero-secret local web preview on http://localhost:3000
+└── .env.example          # Consolidated placeholder environment template
 ```
-
-5. Upload `app-release.apk` to **GitHub Releases** and set `VITE_APK_RELEASE_URL` in Cloudflare Pages so mobile web visitors can install Pocket Mode in one tap.
-
----
-
-## Security & Privacy Notes
-
-- **Zero secrets in repo:** All keys live in Cloudflare Worker Secrets and gitignored `.dev.vars` / `local.properties` / `keystore.properties`.
-- **Single-use ephemeral tokens:** Gemini Live tokens are minted server-side (`uses: 1`, `newSessionExpireTime: +2m`, `expireTime: +20m`) with `Cache-Control: no-store`.
-- **Zero Worker audio proxy:** Clients stream PCM directly to Gemini Live and `PUT` Opus recordings directly to Supabase Storage via signed upload URLs.
