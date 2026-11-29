@@ -1,5 +1,6 @@
 import fallbackProblems from '../../../shared/problems.json';
 import { getStoredJudgeCode } from './storage';
+import { getAccessToken, refreshSessionIfNeeded } from './supabaseAuth';
 import type {
   ApproachEvaluation,
   AutopsyScorecard,
@@ -10,19 +11,17 @@ import type {
   TranscriptTurn,
 } from '../types';
 
-function getAuthHeaders(extra?: Record<string, string>): Record<string, string> {
+async function getAuthHeaders(
+  extra?: Record<string, string>
+): Promise<Record<string, string>> {
   const headers: Record<string, string> = { ...(extra ?? {}) };
   const judgeCode = getStoredJudgeCode();
   if (judgeCode) {
     headers['X-Judge-Code'] = judgeCode;
   }
-  try {
-    const token = localStorage.getItem('vocl_access_token')?.trim();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-  } catch {
-    // ignore storage access errors
+  const token = (await refreshSessionIfNeeded()) || getAccessToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
   }
   return headers;
 }
@@ -31,7 +30,7 @@ export async function fetchQuota(): Promise<QuotaStatus | null> {
   try {
     const res = await apiFetch('/api/quota', {
       method: 'GET',
-      headers: getAuthHeaders(),
+      headers: await getAuthHeaders(),
     });
     if (!res.ok) return null;
     return (await res.json()) as QuotaStatus;
@@ -116,7 +115,7 @@ export async function startSession(
   problemId: string
 ): Promise<StartSessionResponse> {
   const judgeCode = getStoredJudgeCode() || undefined;
-  const headers = getAuthHeaders({
+  const headers = await getAuthHeaders({
     'Content-Type': 'application/json',
   });
 
@@ -192,7 +191,7 @@ export async function endSession(params: {
         '/api/session/end',
         {
           method: 'POST',
-          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+          headers: await getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify(params),
         },
         32000

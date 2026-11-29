@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Headphones, Smartphone, User } from 'lucide-react';
+import {
+  Award,
+  Headphones,
+  LogIn,
+  LogOut,
+  Smartphone,
+  User,
+} from 'lucide-react';
+import { AuthModal } from './components/AuthModal';
 import { AutopsyScorecard } from './components/AutopsyScorecard';
 import { DrillBrowser } from './components/DrillBrowser';
 import { GradesView } from './components/GradesView';
@@ -14,6 +22,12 @@ import {
   fetchQuota,
   startSession,
 } from './lib/api';
+import {
+  consumeOAuthHashFromUrl,
+  getStoredAuthUser,
+  signOut as supabaseSignOut,
+  type AuthUser,
+} from './lib/supabaseAuth';
 import { GeminiLiveClient } from './lib/geminiLive';
 import {
   clearSavedSessions,
@@ -48,6 +62,10 @@ export function App() {
     loadSavedSessions()
   );
   const [judgeCode, setJudgeCode] = useState<string>(() => getStoredJudgeCode());
+  const [authUser, setAuthUser] = useState<AuthUser | null>(() =>
+    getStoredAuthUser()
+  );
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [quota, setQuota] = useState<QuotaStatus | null>(null);
   const [activeRemainingSec, setActiveRemainingSec] = useState<number | null>(null);
 
@@ -87,9 +105,22 @@ export function App() {
       .finally(() => {
         if (active) setLoadingProblems(false);
       });
-    void fetchQuota().then((q) => {
-      if (active && q) setQuota(q);
-    });
+
+    void consumeOAuthHashFromUrl()
+      .then((oauthUser) => {
+        if (active && oauthUser) {
+          setAuthUser(oauthUser);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) {
+          void fetchQuota().then((q) => {
+            if (active && q) setQuota(q);
+          });
+        }
+      });
+
     return () => {
       active = false;
     };
@@ -325,6 +356,21 @@ export function App() {
     setScreen('brief');
   }, [problems, selectedProblem, handleBackToGrades]);
 
+  const handleAuthSuccess = useCallback(
+    (user: AuthUser) => {
+      setAuthUser(user);
+      setShowAuthModal(false);
+      refreshQuota();
+    },
+    [refreshQuota]
+  );
+
+  const handleSignOut = useCallback(async () => {
+    await supabaseSignOut();
+    setAuthUser(null);
+    refreshQuota();
+  }, [refreshQuota]);
+
   const handleSaveJudgeCode = useCallback(
     (code: string) => {
       setStoredJudgeCode(code);
@@ -440,18 +486,53 @@ export function App() {
           </nav>
         </div>
 
-        <a
-          href={APK_RELEASE_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="sidebar-app-btn"
-        >
-          <Smartphone size={17} className="sidebar-app-icon" />
-          <div className="sidebar-app-copy">
-            <strong>Test on App</strong>
-            <span>Android Pocket Mode</span>
-          </div>
-        </a>
+        <div className="sidebar-footer">
+          {authUser ? (
+            <div className="sidebar-user-card">
+              <div className="sidebar-user-meta">
+                <span className="sidebar-user-email mono">{authUser.email}</span>
+                <span className="sidebar-user-quota">
+                  {quota?.isUnlimited
+                    ? 'Unlimited'
+                    : quota
+                      ? `${Math.ceil((quota.remainingSeconds ?? 0) / 60)}m left today`
+                      : 'Signed in'}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="sidebar-signout-icon"
+                onClick={() => void handleSignOut()}
+                aria-label="Sign out"
+                title="Sign out"
+              >
+                <LogOut size={15} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="sidebar-signin-btn"
+              onClick={() => setShowAuthModal(true)}
+            >
+              <LogIn size={16} />
+              <span>Sign In</span>
+            </button>
+          )}
+
+          <a
+            href={APK_RELEASE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sidebar-app-btn"
+          >
+            <Smartphone size={17} className="sidebar-app-icon" />
+            <div className="sidebar-app-copy">
+              <strong>Test on App</strong>
+              <span>Android Pocket Mode</span>
+            </div>
+          </a>
+        </div>
       </aside>
 
       {/* Mobile Top Brand Header (< 1024px, shown on tab views) */}
@@ -517,6 +598,9 @@ export function App() {
             sessions={savedSessions}
             judgeCode={judgeCode}
             quota={quota}
+            authUser={authUser}
+            onOpenAuth={() => setShowAuthModal(true)}
+            onSignOut={() => void handleSignOut()}
             onSaveJudgeCode={handleSaveJudgeCode}
             onClearHistory={handleClearHistory}
           />
@@ -564,6 +648,13 @@ export function App() {
             <span>Profile</span>
           </button>
         </nav>
+      )}
+
+      {showAuthModal && (
+        <AuthModal
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={handleAuthSuccess}
+        />
       )}
     </div>
   );
