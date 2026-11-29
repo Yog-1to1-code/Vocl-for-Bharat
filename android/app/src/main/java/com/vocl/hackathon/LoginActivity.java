@@ -33,7 +33,6 @@ public class LoginActivity extends AppCompatActivity {
     private ImageButton btnTogglePassword;
     private TextView tvAuthError;
     private TextView tvAuthInfo;
-    private TextView btnContinueGuest;
     private boolean isPasswordVisible = false;
 
     @Override
@@ -73,16 +72,11 @@ public class LoginActivity extends AppCompatActivity {
         btnTogglePassword = findViewById(R.id.btnTogglePassword);
         tvAuthError = findViewById(R.id.tvAuthError);
         tvAuthInfo = findViewById(R.id.tvAuthInfo);
-        btnContinueGuest = findViewById(R.id.btnContinueGuest);
 
         btnTogglePassword.setOnClickListener(v -> togglePasswordVisibility());
         btnGoogleSignIn.setOnClickListener(v -> startGoogleOAuth());
         btnEmailSignIn.setOnClickListener(v -> submitEmailAuth(false));
         btnEmailSignUp.setOnClickListener(v -> submitEmailAuth(true));
-        btnContinueGuest.setOnClickListener(v -> {
-            AuthSessionStore.saveGuestSession(this);
-            openMain();
-        });
     }
 
     private void togglePasswordVisibility() {
@@ -101,7 +95,7 @@ public class LoginActivity extends AppCompatActivity {
     private void startGoogleOAuth() {
         clearMessages();
         if (!SupabaseAuthClient.isConfigured()) {
-            showError("Supabase Auth is not configured in local.properties (SUPABASE_URL / SUPABASE_ANON_KEY). You can Continue as Guest.");
+            showError("Supabase Auth is not configured in local.properties (SUPABASE_URL / SUPABASE_ANON_KEY).");
             return;
         }
         try {
@@ -186,7 +180,7 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
         if (!SupabaseAuthClient.isConfigured()) {
-            showError("Supabase Auth is not configured. Use Continue as Guest.");
+            showError("Supabase Auth is not configured in local.properties.");
             return;
         }
 
@@ -226,7 +220,6 @@ public class LoginActivity extends AppCompatActivity {
         if (btnGoogleSignIn != null) btnGoogleSignIn.setEnabled(!loading);
         if (btnEmailSignIn != null) btnEmailSignIn.setEnabled(!loading);
         if (btnEmailSignUp != null) btnEmailSignUp.setEnabled(!loading);
-        if (btnContinueGuest != null) btnContinueGuest.setEnabled(!loading);
         if (btnEmailSignIn != null) {
             btnEmailSignIn.setText(loading ? "Signing in..." : "Sign In");
         }

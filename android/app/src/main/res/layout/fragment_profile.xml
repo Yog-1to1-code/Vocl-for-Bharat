@@ -76,7 +76,7 @@
                         android:ellipsize="end"
                         android:fontFamily="monospace"
                         android:maxLines="1"
-                        android:text="guest@vocl.local"
+                        android:text="user@vocl.live"
                         android:textColor="@color/vocl_text_secondary"
                         android:textSize="13sp" />
                 </LinearLayout>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Loader2, X } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import {
   isSupabaseConfigured,
   signInWithPassword,
@@ -8,12 +8,11 @@ import {
   type AuthUser,
 } from '../lib/supabaseAuth';
 
-interface AuthModalProps {
-  onClose: () => void;
+interface AuthScreenProps {
   onSuccess: (user: AuthUser) => void;
 }
 
-export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
+export function AuthScreen({ onSuccess }: AuthScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -76,15 +75,9 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
   const busy = loadingMode !== null;
 
   return (
-    <div
-      className="auth-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="auth-modal-title"
-      onClick={onClose}
-    >
-      <div className="auth-modal-card" onClick={(e) => e.stopPropagation()}>
-        <div className="auth-modal-head">
+    <main className="auth-screen" aria-labelledby="auth-screen-title">
+      <div className="auth-card">
+        <div className="auth-screen-head">
           <div className="auth-brand-lockup">
             <img
               src="/vocl-mark.svg"
@@ -93,29 +86,23 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
             />
             <span className="nav-brand-name">Vocl</span>
           </div>
-          <button
-            type="button"
-            className="hig-sheet-close"
-            onClick={onClose}
-            aria-label="Close sign in"
-          >
-            <X size={16} />
-          </button>
+          <span className="auth-badge mono">POCKET VOICE DRILLS</span>
         </div>
 
         <div className="auth-copy">
-          <h2 id="auth-modal-title" className="auth-title">
+          <h1 id="auth-screen-title" className="auth-title">
             Sign in to Vocl
-          </h2>
+          </h1>
           <p className="auth-subtitle">
-            Unlock your account quota or sign in with your evaluator pass.
+            Practice DSA, System Design, and Behavioral interviews hands-free.
           </p>
         </div>
 
         {!configured && (
           <div className="error-banner">
-            Supabase Auth env vars are not configured on this build. You can
-            continue as guest (15m/day).
+            Supabase Auth is not configured on this build. Set{' '}
+            <code>VITE_SUPABASE_URL</code> and{' '}
+            <code>VITE_SUPABASE_ANON_KEY</code> to sign in.
           </div>
         )}
 
@@ -205,16 +192,7 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
             </button>
           </div>
         </form>
-
-        <button
-          type="button"
-          className="auth-guest-link"
-          onClick={onClose}
-          disabled={busy}
-        >
-          Continue as Guest (15m/day) →
-        </button>
       </div>
-    </div>
+    </main>
   );
 }

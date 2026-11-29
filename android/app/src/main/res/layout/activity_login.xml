@@ -251,22 +251,6 @@
                         app:backgroundTint="@color/vocl_green" />
                 </LinearLayout>
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/btnContinueGuest"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginTop="16dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:paddingHorizontal="14dp"
-                android:paddingVertical="8dp"
-                android:text="Continue as Guest →"
-                android:textColor="@color/vocl_text_muted"
-                android:textSize="14sp"
-                android:textStyle="bold" />
         </LinearLayout>
 
         <View

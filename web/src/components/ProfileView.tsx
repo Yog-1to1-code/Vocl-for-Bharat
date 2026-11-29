@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, KeyRound, LogIn, LogOut, Trash2 } from 'lucide-react';
+import { Check, KeyRound, LogOut, Trash2 } from 'lucide-react';
 import type { SavedSessionRecord } from '../lib/storage';
 import type { AuthUser } from '../lib/supabaseAuth';
 import type { ProblemCategory, QuotaStatus } from '../types';
@@ -8,8 +8,7 @@ interface ProfileViewProps {
   sessions: SavedSessionRecord[];
   judgeCode: string;
   quota: QuotaStatus | null;
-  authUser: AuthUser | null;
-  onOpenAuth: () => void;
+  authUser: AuthUser;
   onSignOut: () => void;
   onSaveJudgeCode: (code: string) => void;
   onClearHistory: () => void;
@@ -27,7 +26,6 @@ export function ProfileView({
   judgeCode,
   quota,
   authUser,
-  onOpenAuth,
   onSignOut,
   onSaveJudgeCode,
   onClearHistory,
@@ -171,37 +169,19 @@ export function ProfileView({
           <section className="vocl-card">
             <div className="vocl-card-head">
               <span className="section-label">ACCOUNT</span>
-              <span className={authUser ? 'cat-green' : 'time-meta'}>
-                {authUser ? '● Signed In' : 'Guest Mode'}
-              </span>
+              <span className="cat-green">● Signed In</span>
             </div>
-            {authUser ? (
-              <div className="account-signed-row">
-                <div className="account-email mono">{authUser.email}</div>
-                <button
-                  type="button"
-                  className="secondary-pill-btn"
-                  onClick={onSignOut}
-                >
-                  <LogOut size={15} />
-                  Sign Out
-                </button>
-              </div>
-            ) : (
-              <div className="account-signed-row">
-                <p className="profile-helper">
-                  Sign in with Email or Google to unlock your account quota.
-                </p>
-                <button
-                  type="button"
-                  className="white-pill-btn"
-                  onClick={onOpenAuth}
-                >
-                  <LogIn size={15} />
-                  Sign In
-                </button>
-              </div>
-            )}
+            <div className="account-signed-row">
+              <div className="account-email mono">{authUser.email}</div>
+              <button
+                type="button"
+                className="secondary-pill-btn"
+                onClick={onSignOut}
+              >
+                <LogOut size={15} />
+                Sign Out
+              </button>
+            </div>
           </section>
 
           <section className="vocl-card">

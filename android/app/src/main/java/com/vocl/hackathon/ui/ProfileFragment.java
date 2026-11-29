@@ -83,12 +83,11 @@ public class ProfileFragment extends Fragment {
 
     private void render() {
         if (!isAdded()) return;
-        boolean isGuest = AuthSessionStore.isGuest(requireContext());
         tvAvatarInitials.setText(AuthSessionStore.getInitials(requireContext()));
         tvProfileName.setText(AuthSessionStore.getDisplayName(requireContext()));
-        tvProfileEmail.setText(isGuest ? "Guest Mode · Sign in to sync" : AuthSessionStore.getEmail(requireContext()));
-        tvAuthTypeBadge.setText(isGuest ? "Guest" : "Supabase");
-        tvSignOutLabel.setText(isGuest ? "Sign In / Switch Account" : "Sign Out");
+        tvProfileEmail.setText(AuthSessionStore.getEmail(requireContext()));
+        tvAuthTypeBadge.setText("Supabase");
+        tvSignOutLabel.setText("Sign Out");
 
         tvProfileBuildMeta.setText("Vocl v" + BuildConfig.VERSION_NAME + " · Pocket Mode");
 

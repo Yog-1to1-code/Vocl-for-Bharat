@@ -40,7 +40,9 @@ public class MainActivity extends AppCompatActivity
         super.onCreate(savedInstanceState);
 
         if (!AuthSessionStore.hasActiveSession(this)) {
-            startActivity(new Intent(this, LoginActivity.class));
+            Intent loginIntent = new Intent(this, LoginActivity.class);
+            loginIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(loginIntent);
             finish();
             return;
         }

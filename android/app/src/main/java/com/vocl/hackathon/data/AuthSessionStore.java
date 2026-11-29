@@ -13,7 +13,6 @@ public final class AuthSessionStore {
     private static final String KEY_USER_ID = "user_id";
     private static final String KEY_EMAIL = "email";
     private static final String KEY_DISPLAY_NAME = "display_name";
-    private static final String KEY_IS_GUEST = "is_guest";
 
     private AuthSessionStore() {}
 
@@ -28,30 +27,12 @@ public final class AuthSessionStore {
                 .putString(KEY_USER_ID, result.userId != null ? result.userId : "")
                 .putString(KEY_EMAIL, result.email != null ? result.email : "")
                 .putString(KEY_DISPLAY_NAME, result.displayName != null ? result.displayName : "Vocl Candidate")
-                .putBoolean(KEY_IS_GUEST, false)
-                .apply();
-    }
-
-    public static void saveGuestSession(Context ctx) {
-        prefs(ctx).edit()
-                .putString(KEY_ACCESS_TOKEN, "")
-                .putString(KEY_REFRESH_TOKEN, "")
-                .putString(KEY_USER_ID, "guest")
-                .putString(KEY_EMAIL, "guest@vocl.local")
-                .putString(KEY_DISPLAY_NAME, "Guest Candidate")
-                .putBoolean(KEY_IS_GUEST, true)
                 .apply();
     }
 
     public static boolean hasActiveSession(Context ctx) {
-        SharedPreferences p = prefs(ctx);
-        if (p.getBoolean(KEY_IS_GUEST, false)) return true;
-        String token = p.getString(KEY_ACCESS_TOKEN, "");
+        String token = prefs(ctx).getString(KEY_ACCESS_TOKEN, "");
         return token != null && !token.isEmpty();
-    }
-
-    public static boolean isGuest(Context ctx) {
-        return prefs(ctx).getBoolean(KEY_IS_GUEST, false);
     }
 
     public static String getAccessToken(Context ctx) {

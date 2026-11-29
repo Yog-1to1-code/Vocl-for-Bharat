@@ -2,12 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Headphones,
-  LogIn,
   LogOut,
   Smartphone,
   User,
 } from 'lucide-react';
-import { AuthModal } from './components/AuthModal';
+import { AuthScreen } from './components/AuthScreen';
 import { AutopsyScorecard } from './components/AutopsyScorecard';
 import { DrillBrowser } from './components/DrillBrowser';
 import { GradesView } from './components/GradesView';
@@ -23,8 +22,8 @@ import {
   startSession,
 } from './lib/api';
 import {
-  consumeOAuthHashFromUrl,
   getStoredAuthUser,
+  restoreSessionOnBoot,
   signOut as supabaseSignOut,
   type AuthUser,
 } from './lib/supabaseAuth';
@@ -65,7 +64,6 @@ export function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(() =>
     getStoredAuthUser()
   );
-  const [showAuthModal, setShowAuthModal] = useState(false);
   const [quota, setQuota] = useState<QuotaStatus | null>(null);
   const [activeRemainingSec, setActiveRemainingSec] = useState<number | null>(null);
 
@@ -98,6 +96,33 @@ export function App() {
 
   useEffect(() => {
     let active = true;
+    void restoreSessionOnBoot()
+      .then((restored) => {
+        if (active) {
+          setAuthUser(restored);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setAuthUser(null);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authUser) {
+      setProblems([]);
+      setQuota(null);
+      setLoadingProblems(false);
+      return;
+    }
+
+    let active = true;
+    setLoadingProblems(true);
     fetchProblems()
       .then((list) => {
         if (active) setProblems(list);
@@ -106,25 +131,14 @@ export function App() {
         if (active) setLoadingProblems(false);
       });
 
-    void consumeOAuthHashFromUrl()
-      .then((oauthUser) => {
-        if (active && oauthUser) {
-          setAuthUser(oauthUser);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) {
-          void fetchQuota().then((q) => {
-            if (active && q) setQuota(q);
-          });
-        }
-      });
+    void fetchQuota().then((q) => {
+      if (active && q) setQuota(q);
+    });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [authUser]);
 
   useEffect(() => {
     return () => {
@@ -359,7 +373,7 @@ export function App() {
   const handleAuthSuccess = useCallback(
     (user: AuthUser) => {
       setAuthUser(user);
-      setShowAuthModal(false);
+      setError(null);
       refreshQuota();
     },
     [refreshQuota]
@@ -368,8 +382,12 @@ export function App() {
   const handleSignOut = useCallback(async () => {
     await supabaseSignOut();
     setAuthUser(null);
-    refreshQuota();
-  }, [refreshQuota]);
+    setQuota(null);
+    setSelectedProblem(null);
+    setScorecard(null);
+    setScreen('tabs');
+    setActiveTab('drills');
+  }, []);
 
   const handleSaveJudgeCode = useCallback(
     (code: string) => {
@@ -390,6 +408,10 @@ export function App() {
     setScreen('tabs');
     setError(null);
   }, []);
+
+  if (!authUser) {
+    return <AuthScreen onSuccess={handleAuthSuccess} />;
+  }
 
   if (screen === 'call' && selectedProblem) {
     return (
@@ -487,38 +509,27 @@ export function App() {
         </div>
 
         <div className="sidebar-footer">
-          {authUser ? (
-            <div className="sidebar-user-card">
-              <div className="sidebar-user-meta">
-                <span className="sidebar-user-email mono">{authUser.email}</span>
-                <span className="sidebar-user-quota">
-                  {quota?.isUnlimited
-                    ? 'Unlimited'
-                    : quota
-                      ? `${Math.ceil((quota.remainingSeconds ?? 0) / 60)}m left today`
-                      : 'Signed in'}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="sidebar-signout-icon"
-                onClick={() => void handleSignOut()}
-                aria-label="Sign out"
-                title="Sign out"
-              >
-                <LogOut size={15} />
-              </button>
+          <div className="sidebar-user-card">
+            <div className="sidebar-user-meta">
+              <span className="sidebar-user-email mono">{authUser.email}</span>
+              <span className="sidebar-user-quota">
+                {quota?.isUnlimited
+                  ? 'Unlimited'
+                  : quota
+                    ? `${Math.ceil((quota.remainingSeconds ?? 0) / 60)}m left today`
+                    : 'Signed in'}
+              </span>
             </div>
-          ) : (
             <button
               type="button"
-              className="sidebar-signin-btn"
-              onClick={() => setShowAuthModal(true)}
+              className="sidebar-signout-icon"
+              onClick={() => void handleSignOut()}
+              aria-label="Sign out"
+              title="Sign out"
             >
-              <LogIn size={16} />
-              <span>Sign In</span>
+              <LogOut size={15} />
             </button>
-          )}
+          </div>
 
           <a
             href={APK_RELEASE_URL}
@@ -599,7 +610,6 @@ export function App() {
             judgeCode={judgeCode}
             quota={quota}
             authUser={authUser}
-            onOpenAuth={() => setShowAuthModal(true)}
             onSignOut={() => void handleSignOut()}
             onSaveJudgeCode={handleSaveJudgeCode}
             onClearHistory={handleClearHistory}
@@ -648,13 +658,6 @@ export function App() {
             <span>Profile</span>
           </button>
         </nav>
-      )}
-
-      {showAuthModal && (
-        <AuthModal
-          onClose={() => setShowAuthModal(false)}
-          onSuccess={handleAuthSuccess}
-        />
       )}
     </div>
   );
