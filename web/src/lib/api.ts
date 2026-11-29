@@ -1,5 +1,4 @@
 import fallbackProblems from '../../../shared/problems.json';
-import { getStoredJudgeCode } from './storage';
 import { getAccessToken, refreshSessionIfNeeded } from './supabaseAuth';
 import type {
   ApproachEvaluation,
@@ -15,10 +14,6 @@ async function getAuthHeaders(
   extra?: Record<string, string>
 ): Promise<Record<string, string>> {
   const headers: Record<string, string> = { ...(extra ?? {}) };
-  const judgeCode = getStoredJudgeCode();
-  if (judgeCode) {
-    headers['X-Judge-Code'] = judgeCode;
-  }
   const token = (await refreshSessionIfNeeded()) || getAccessToken();
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
@@ -114,7 +109,6 @@ export async function fetchProblems(): Promise<Problem[]> {
 export async function startSession(
   problemId: string
 ): Promise<StartSessionResponse> {
-  const judgeCode = getStoredJudgeCode() || undefined;
   const headers = await getAuthHeaders({
     'Content-Type': 'application/json',
   });
@@ -125,7 +119,6 @@ export async function startSession(
     body: JSON.stringify({
       problemId,
       platform: 'web',
-      judgeCode,
     }),
   });
 

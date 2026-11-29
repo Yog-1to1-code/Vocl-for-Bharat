@@ -29,10 +29,8 @@ import {
 import { GeminiLiveClient } from './lib/geminiLive';
 import {
   computeDailyStreak,
-  getStoredJudgeCode,
   loadSavedSessions,
   saveCompletedSession,
-  setStoredJudgeCode,
   type SavedSessionRecord,
 } from './lib/storage';
 import type {
@@ -58,7 +56,6 @@ export function App() {
   const [savedSessions, setSavedSessions] = useState<SavedSessionRecord[]>(() =>
     loadSavedSessions()
   );
-  const [judgeCode, setJudgeCode] = useState<string>(() => getStoredJudgeCode());
   const [authUser, setAuthUser] = useState<AuthUser | null>(() =>
     getStoredAuthUser()
   );
@@ -387,15 +384,6 @@ export function App() {
     setActiveTab('drills');
   }, []);
 
-  const handleSaveJudgeCode = useCallback(
-    (code: string) => {
-      setStoredJudgeCode(code);
-      setJudgeCode(code.trim());
-      refreshQuota();
-    },
-    [refreshQuota]
-  );
-
   const navigateTab = useCallback((tab: Tab) => {
     setActiveTab(tab);
     setScreen('tabs');
@@ -575,11 +563,9 @@ export function App() {
         ) : activeTab === 'profile' ? (
           <ProfileView
             sessions={savedSessions}
-            judgeCode={judgeCode}
             quota={quota}
             authUser={authUser}
             onSignOut={() => void handleSignOut()}
-            onSaveJudgeCode={handleSaveJudgeCode}
           />
         ) : (
           <DrillBrowser

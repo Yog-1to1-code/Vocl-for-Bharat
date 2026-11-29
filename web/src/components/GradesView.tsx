@@ -144,10 +144,21 @@ export function GradesView({
 
   const linePath = useMemo(() => {
     if (points.length === 0) return '';
-    return points
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-      .join(' ');
-  }, [points]);
+    if (points.length === 1) return '';
+    let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[Math.max(0, i - 1)];
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const p3 = points[Math.min(points.length - 1, i + 2)];
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = Math.max(padT, Math.min(padT + plotH, p1.y + (p2.y - p0.y) / 6));
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = Math.max(padT, Math.min(padT + plotH, p2.y - (p3.y - p1.y) / 6));
+      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    return d;
+  }, [points, plotH]);
 
   const areaPath = useMemo(() => {
     if (points.length < 2) return '';
@@ -333,42 +344,67 @@ export function GradesView({
                     );
                   })}
 
-                  {/* Interactive Data Dots */}
+                  {/* Subtle single-session marker if only 1 session exists */}
+                  {points.length === 1 && (
+                    <circle
+                      cx={points[0].x}
+                      cy={points[0].y}
+                      r={4.5}
+                      fill={scoreStrokeColor(points[0].score)}
+                      stroke="#111114"
+                      strokeWidth="2"
+                    />
+                  )}
+
+                  {/* Active hover crosshair & single highlight dot */}
+                  {activePoint && (
+                    <g pointerEvents="none">
+                      <line
+                        x1={activePoint.x}
+                        y1={padT}
+                        x2={activePoint.x}
+                        y2={padT + plotH}
+                        stroke="rgba(255,255,255,0.16)"
+                        strokeWidth="1"
+                      />
+                      <circle
+                        cx={activePoint.x}
+                        cy={activePoint.y}
+                        r={9}
+                        fill={scoreStrokeColor(activePoint.score)}
+                        opacity="0.2"
+                      />
+                      <circle
+                        cx={activePoint.x}
+                        cy={activePoint.y}
+                        r={5}
+                        fill={scoreStrokeColor(activePoint.score)}
+                        stroke="#111114"
+                        strokeWidth="2"
+                      />
+                    </g>
+                  )}
+
+                  {/* Invisible vertical hover columns for Apple Stocks-style scrubbing */}
                   {points.map((p, idx) => {
-                    const color = scoreStrokeColor(p.score);
-                    const isHovered = hoveredIdx === idx;
+                    const prevX = idx === 0 ? padL : (points[idx - 1].x + p.x) / 2;
+                    const nextX =
+                      idx === points.length - 1
+                        ? chartW - padR
+                        : (p.x + points[idx + 1].x) / 2;
                     return (
-                      <g
+                      <rect
                         key={p.record.id}
+                        x={prevX}
+                        y={padT}
+                        width={Math.max(12, nextX - prevX)}
+                        height={plotH}
+                        fill="transparent"
                         className="score-chart-point"
                         onMouseEnter={() => setHoveredIdx(idx)}
                         onMouseLeave={() => setHoveredIdx(null)}
                         onClick={() => onOpenSession(p.record)}
-                      >
-                        <circle
-                          cx={p.x}
-                          cy={p.y}
-                          r={14}
-                          fill="transparent"
-                        />
-                        {isHovered && (
-                          <circle
-                            cx={p.x}
-                            cy={p.y}
-                            r={9}
-                            fill={color}
-                            opacity="0.2"
-                          />
-                        )}
-                        <circle
-                          cx={p.x}
-                          cy={p.y}
-                          r={isHovered ? 5.5 : 4.2}
-                          fill={color}
-                          stroke="#111114"
-                          strokeWidth="2"
-                        />
-                      </g>
+                      />
                     );
                   })}
                 </svg>

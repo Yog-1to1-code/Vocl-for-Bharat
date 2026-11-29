@@ -11,7 +11,6 @@ export interface SavedSessionRecord {
 }
 
 const SESSIONS_KEY = 'vocl_hackathon_sessions_v1';
-const JUDGE_CODE_KEY = 'vocl_judge_code';
 
 export function loadSavedSessions(): SavedSessionRecord[] {
   try {
@@ -43,33 +42,6 @@ export function saveCompletedSession(
 export function clearSavedSessions(): void {
   try {
     localStorage.removeItem(SESSIONS_KEY);
-  } catch {
-    // Ignore
-  }
-}
-
-export function getStoredJudgeCode(): string {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const fromQuery = params.get('judge')?.trim();
-    if (fromQuery) {
-      localStorage.setItem(JUDGE_CODE_KEY, fromQuery);
-      return fromQuery;
-    }
-    return localStorage.getItem(JUDGE_CODE_KEY)?.trim() || '';
-  } catch {
-    return '';
-  }
-}
-
-export function setStoredJudgeCode(code: string): void {
-  try {
-    const trimmed = code.trim();
-    if (trimmed) {
-      localStorage.setItem(JUDGE_CODE_KEY, trimmed);
-    } else {
-      localStorage.removeItem(JUDGE_CODE_KEY);
-    }
   } catch {
     // Ignore
   }

@@ -1,16 +1,14 @@
-import { useMemo, useState } from 'react';
-import { Check, KeyRound, LogOut } from 'lucide-react';
+import { useMemo } from 'react';
+import { LogOut } from 'lucide-react';
 import type { SavedSessionRecord } from '../lib/storage';
 import type { AuthUser } from '../lib/supabaseAuth';
 import type { ProblemCategory, QuotaStatus } from '../types';
 
 interface ProfileViewProps {
   sessions: SavedSessionRecord[];
-  judgeCode: string;
   quota: QuotaStatus | null;
   authUser: AuthUser;
   onSignOut: () => void;
-  onSaveJudgeCode: (code: string) => void;
 }
 
 const TRACKS: ProblemCategory[] = [
@@ -22,11 +20,9 @@ const TRACKS: ProblemCategory[] = [
 
 export function ProfileView({
   sessions,
-  judgeCode,
   quota,
   authUser,
   onSignOut,
-  onSaveJudgeCode,
 }: ProfileViewProps) {
   const quotaLimit = Math.max(1, quota?.dailyLimitSeconds ?? 900);
   const quotaRemaining = quota?.remainingSeconds ?? 0;
@@ -40,8 +36,6 @@ export function ProfileView({
     : quota.isUnlimited
       ? 'Unlimited'
       : `${Math.ceil(quotaRemaining / 60)} min remaining today`;
-  const [codeInput, setCodeInput] = useState(judgeCode);
-  const [savedFeedback, setSavedFeedback] = useState(false);
 
   const stats = useMemo(() => {
     const count = sessions.length;
@@ -80,20 +74,13 @@ export function ProfileView({
     return { count, totalMin, avgScore, byCategory };
   }, [sessions]);
 
-  const handleSaveCode = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSaveJudgeCode(codeInput);
-    setSavedFeedback(true);
-    window.setTimeout(() => setSavedFeedback(false), 1800);
-  };
-
   return (
     <div className="workspace-container">
       <header className="view-hero-header">
         <div>
           <h1 className="view-title">Profile</h1>
           <p className="view-subtitle">
-            Local practice analytics &amp; evaluator controls
+            Account quota &amp; local practice analytics
           </p>
         </div>
       </header>
@@ -161,7 +148,7 @@ export function ProfileView({
           </section>
         </div>
 
-        {/* Right Column: Account, Judge Access Code & Local Data Controls */}
+        {/* Right Column: Account */}
         <div className="profile-col">
           <section className="vocl-card">
             <div className="vocl-card-head">
@@ -179,46 +166,6 @@ export function ProfileView({
                 Sign Out
               </button>
             </div>
-          </section>
-
-          <section className="vocl-card">
-            <div className="vocl-card-head">
-              <span className="section-label">JUDGE ACCESS CODE</span>
-              {judgeCode ? (
-                <span className="cat-green">● Active</span>
-              ) : (
-                <span className="time-meta">Optional</span>
-              )}
-            </div>
-
-            <p className="profile-helper">
-              Evaluators on shared Wi-Fi can enter the hackathon judge code to
-              bypass per-IP rate limits automatically on every drill.
-            </p>
-
-            <form className="judge-form" onSubmit={handleSaveCode}>
-              <div className="search-box judge-input-wrap">
-                <KeyRound size={16} className="search-icon" />
-                <input
-                  type="text"
-                  value={codeInput}
-                  onChange={(e) => setCodeInput(e.target.value)}
-                  placeholder="e.g. SCALER2026"
-                  aria-label="Judge Access Code"
-                  autoComplete="off"
-                />
-              </div>
-              <button type="submit" className="save-code-btn">
-                {savedFeedback ? (
-                  <>
-                    <Check size={15} />
-                    Saved
-                  </>
-                ) : (
-                  'Save'
-                )}
-              </button>
-            </form>
           </section>
         </div>
       </div>
