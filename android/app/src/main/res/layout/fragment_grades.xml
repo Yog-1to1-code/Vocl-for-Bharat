@@ -370,6 +370,169 @@
                     </LinearLayout>
                 </LinearLayout>
 
+                <!-- Where you stand Section -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:letterSpacing="-0.02"
+                    android:text="Where you stand"
+                    android:textColor="@color/vocl_text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <!-- Metric 1: Problem & approach -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="144dp"
+                        android:layout_height="wrap_content"
+                        android:text="Problem &amp; approach"
+                        android:textColor="@color/vocl_text_secondary"
+                        android:textSize="14sp" />
+
+                    <ProgressBar
+                        android:id="@+id/barCorrectness"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="0dp"
+                        android:layout_height="6dp"
+                        android:layout_marginHorizontal="12dp"
+                        android:layout_weight="1"
+                        android:max="100"
+                        android:progress="80"
+                        android:progressDrawable="@drawable/progress_green" />
+
+                    <TextView
+                        android:id="@+id/tvValCorrectness"
+                        android:layout_width="42dp"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:gravity="end"
+                        android:text="8/10"
+                        android:textColor="@color/vocl_green"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Metric 2: Complexity rigor -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="144dp"
+                        android:layout_height="wrap_content"
+                        android:text="Complexity rigor"
+                        android:textColor="@color/vocl_text_secondary"
+                        android:textSize="14sp" />
+
+                    <ProgressBar
+                        android:id="@+id/barComplexity"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="0dp"
+                        android:layout_height="6dp"
+                        android:layout_marginHorizontal="12dp"
+                        android:layout_weight="1"
+                        android:max="100"
+                        android:progress="80"
+                        android:progressDrawable="@drawable/progress_green" />
+
+                    <TextView
+                        android:id="@+id/tvValComplexity"
+                        android:layout_width="42dp"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:gravity="end"
+                        android:text="8/10"
+                        android:textColor="@color/vocl_green"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Metric 3: Edge-case coverage -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="144dp"
+                        android:layout_height="wrap_content"
+                        android:text="Edge-case coverage"
+                        android:textColor="@color/vocl_text_secondary"
+                        android:textSize="14sp" />
+
+                    <ProgressBar
+                        android:id="@+id/barEdgeCases"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="0dp"
+                        android:layout_height="6dp"
+                        android:layout_marginHorizontal="12dp"
+                        android:layout_weight="1"
+                        android:max="100"
+                        android:progress="60"
+                        android:progressDrawable="@drawable/progress_amber" />
+
+                    <TextView
+                        android:id="@+id/tvValEdgeCases"
+                        android:layout_width="42dp"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:gravity="end"
+                        android:text="6/10"
+                        android:textColor="@color/vocl_amber"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Metric 4: Communication -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="144dp"
+                        android:layout_height="wrap_content"
+                        android:text="Communication"
+                        android:textColor="@color/vocl_text_secondary"
+                        android:textSize="14sp" />
+
+                    <ProgressBar
+                        android:id="@+id/barCommunication"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="0dp"
+                        android:layout_height="6dp"
+                        android:layout_marginHorizontal="12dp"
+                        android:layout_weight="1"
+                        android:max="100"
+                        android:progress="90"
+                        android:progressDrawable="@drawable/progress_indigo" />
+
+                    <TextView
+                        android:id="@+id/tvValCommunication"
+                        android:layout_width="42dp"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:gravity="end"
+                        android:text="9/10"
+                        android:textColor="@color/vocl_indigo"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
                 <!-- NEXT TIME Coaching Card -->
                 <LinearLayout
                     android:layout_width="match_parent"

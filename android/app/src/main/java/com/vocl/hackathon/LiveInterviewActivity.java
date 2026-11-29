@@ -109,6 +109,16 @@ public class LiveInterviewActivity extends AppCompatActivity
             tvProblemTitle.setText(snap.activeProblem.title);
             tvInlinePrompt.setText(snap.activeProblem.prompt);
             tvInlineConstraints.setText(String.join(" · ", snap.activeProblem.constraints));
+            ((TextView) findViewById(R.id.tvBriefCategory)).setText(snap.activeProblem.category);
+            String target = snap.activeProblem.optimalComplexity != null
+                    ? snap.activeProblem.optimalComplexity.split("[;(,]")[0].trim() : "";
+            ((TextView) findViewById(R.id.tvBriefTarget)).setText(target.isEmpty() ? "Optimal" : target);
+            TextView tvDiff = findViewById(R.id.tvBriefDifficulty);
+            tvDiff.setText(snap.activeProblem.difficulty);
+            int diffColor = "Easy".equalsIgnoreCase(snap.activeProblem.difficulty) ? R.color.vocl_green
+                    : "Hard".equalsIgnoreCase(snap.activeProblem.difficulty) ? R.color.vocl_red
+                    : R.color.vocl_amber;
+            tvDiff.setTextColor(ContextCompat.getColor(this, diffColor));
         }
 
         int mins = snap.elapsedSec / 60;

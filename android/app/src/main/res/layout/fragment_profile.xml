@@ -103,39 +103,39 @@
                         android:layout_weight="1"
                         android:fontFamily="monospace"
                         android:letterSpacing="0.08"
-                        android:text="POCKET MODE STATUS"
+                        android:text="DAILY VOICE QUOTA"
                         android:textColor="@color/vocl_text_muted"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/tvProfileStreakBadge"
+                        android:id="@+id/tvQuotaRemaining"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
-                        android:text="0d streak"
+                        android:text="Loading…"
                         android:textColor="@color/vocl_green"
                         android:textSize="13.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
                 <ProgressBar
-                    android:id="@+id/progressDrillsCompleted"
+                    android:id="@+id/progressQuota"
                     style="?android:attr/progressBarStyleHorizontal"
                     android:layout_width="match_parent"
                     android:layout_height="6dp"
                     android:layout_marginTop="14dp"
-                    android:max="50"
+                    android:max="900"
                     android:progress="0"
                     android:progressDrawable="@drawable/progress_green" />
 
                 <TextView
-                    android:id="@+id/tvProfileStatsDetail"
+                    android:id="@+id/tvQuotaDetail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:fontFamily="monospace"
-                    android:text="0 graded drills · Screen-off WakeLock ready"
+                    android:text="15 min free per day · resets at midnight IST"
                     android:textColor="@color/vocl_text_muted"
                     android:textSize="12.5sp" />
             </LinearLayout>

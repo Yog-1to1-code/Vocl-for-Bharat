@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Check, KeyRound, Trash2 } from 'lucide-react';
 import type { SavedSessionRecord } from '../lib/storage';
-import type { ProblemCategory } from '../types';
+import type { ProblemCategory, QuotaStatus } from '../types';
 
 interface ProfileViewProps {
   sessions: SavedSessionRecord[];
   judgeCode: string;
+  quota: QuotaStatus | null;
   onSaveJudgeCode: (code: string) => void;
   onClearHistory: () => void;
 }
@@ -20,9 +21,22 @@ const TRACKS: ProblemCategory[] = [
 export function ProfileView({
   sessions,
   judgeCode,
+  quota,
   onSaveJudgeCode,
   onClearHistory,
 }: ProfileViewProps) {
+  const quotaLimit = Math.max(1, quota?.dailyLimitSeconds ?? 900);
+  const quotaRemaining = quota?.remainingSeconds ?? 0;
+  const quotaPct = quota
+    ? quota.isUnlimited
+      ? 100
+      : Math.max(0, Math.min(100, Math.round((quotaRemaining / quotaLimit) * 100)))
+    : 0;
+  const quotaLabel = !quota
+    ? 'Loading…'
+    : quota.isUnlimited
+      ? 'Unlimited'
+      : `${Math.ceil(quotaRemaining / 60)} min remaining today`;
   const [codeInput, setCodeInput] = useState(judgeCode);
   const [savedFeedback, setSavedFeedback] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -85,12 +99,27 @@ export function ProfileView({
       <div className="profile-bento-grid">
         {/* Left Column: Practice Stats + Category Breakdown */}
         <div className="profile-col">
+          <section className="vocl-card">
+            <div className="vocl-card-head">
+              <span className="section-label">DAILY VOICE QUOTA</span>
+              <span className="cat-green">{quotaLabel}</span>
+            </div>
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${quotaPct}%` }} />
+            </div>
+            <p className="profile-helper">
+              {quota?.isUnlimited
+                ? 'Unlimited daily access'
+                : `${Math.ceil(quotaRemaining / 60)}m left of ${Math.round(quotaLimit / 60)}m · resets at midnight IST`}
+            </p>
+          </section>
+
           <section className="kpi-grid">
             <div className="kpi-card">
               <span className="section-label">DRILLS</span>
               <span className="kpi-value">{stats.count}</span>
             </div>
-            <div className="kpi-card kpi-card-green">
+            <div className="kpi-card">
               <span className="section-label">AVG SCORE</span>
               <span className="kpi-value">
                 {stats.count > 0 ? `${stats.avgScore}/10` : '—'}

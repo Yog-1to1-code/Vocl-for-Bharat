@@ -6,6 +6,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -43,6 +44,8 @@ public class GradesFragment extends Fragment {
     private TextView tvOptimalComplexity;
     private View layoutMissedEdges;
     private LinearLayout containerEdgeChips;
+    private ProgressBar barCorrectness, barComplexity, barEdgeCases, barCommunication;
+    private TextView tvValCorrectness, tvValComplexity, tvValEdgeCases, tvValCommunication;
     private TextView tvNextTimeFeedback;
     private SessionHistoryAdapter historyAdapter;
 
@@ -71,6 +74,14 @@ public class GradesFragment extends Fragment {
         tvOptimalComplexity = view.findViewById(R.id.tvOptimalComplexity);
         layoutMissedEdges = view.findViewById(R.id.layoutMissedEdges);
         containerEdgeChips = view.findViewById(R.id.containerEdgeChips);
+        barCorrectness = view.findViewById(R.id.barCorrectness);
+        barComplexity = view.findViewById(R.id.barComplexity);
+        barEdgeCases = view.findViewById(R.id.barEdgeCases);
+        barCommunication = view.findViewById(R.id.barCommunication);
+        tvValCorrectness = view.findViewById(R.id.tvValCorrectness);
+        tvValComplexity = view.findViewById(R.id.tvValComplexity);
+        tvValEdgeCases = view.findViewById(R.id.tvValEdgeCases);
+        tvValCommunication = view.findViewById(R.id.tvValCommunication);
         tvNextTimeFeedback = view.findViewById(R.id.tvNextTimeFeedback);
 
         RecyclerView rvHistory = view.findViewById(R.id.rvSessionHistory);
@@ -178,7 +189,20 @@ public class GradesFragment extends Fragment {
         }
         tvNextTimeFeedback.setText(feedback);
 
+        bindMetricBar(barCorrectness, tvValCorrectness, latest.scorecard.correctnessScore);
+        bindMetricBar(barComplexity, tvValComplexity, latest.scorecard.complexityScore);
+        bindMetricBar(barEdgeCases, tvValEdgeCases, latest.scorecard.edgeCasesScore);
+        bindMetricBar(barCommunication, tvValCommunication, latest.scorecard.communicationScore);
+
         historyAdapter.submitList(sessions);
+    }
+
+    private void bindMetricBar(ProgressBar bar, TextView label, double score) {
+        if (bar == null || label == null) return;
+        int pct = Math.max(0, Math.min(100, (int) Math.round(score * 10.0)));
+        bar.setProgress(pct);
+        label.setText(formatScore(score));
+        label.setTextColor(scoreColor(score));
     }
 
     private void openScorecard(LocalHistoryStore.SavedSession record) {

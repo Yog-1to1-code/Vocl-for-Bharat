@@ -516,6 +516,7 @@ export function App() {
           <ProfileView
             sessions={savedSessions}
             judgeCode={judgeCode}
+            quota={quota}
             onSaveJudgeCode={handleSaveJudgeCode}
             onClearHistory={handleClearHistory}
           />

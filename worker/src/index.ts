@@ -475,7 +475,8 @@ export default {
 
       if (request.method === 'GET' && pathname === '/api/problems') {
         return jsonResponse(PROBLEMS, 200, corsHeaders, {
-          'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+          'Cache-Control': 'public, max-age=300, s-maxage=300',
+          'X-Catalog-Version': `v2-lc-${PROBLEMS.length}`,
         });
       }
 

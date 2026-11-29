@@ -35,9 +35,9 @@ public class ProfileFragment extends Fragment {
     private TextView tvAvatarInitials;
     private TextView tvProfileName;
     private TextView tvProfileEmail;
-    private TextView tvProfileStreakBadge;
-    private ProgressBar progressDrillsCompleted;
-    private TextView tvProfileStatsDetail;
+    private TextView tvQuotaRemaining;
+    private ProgressBar progressQuota;
+    private TextView tvQuotaDetail;
     private TextView tvAuthTypeBadge;
     private TextView tvSignOutLabel;
     private TextView tvProfileBuildMeta;
@@ -56,9 +56,9 @@ public class ProfileFragment extends Fragment {
         tvAvatarInitials = view.findViewById(R.id.tvAvatarInitials);
         tvProfileName = view.findViewById(R.id.tvProfileName);
         tvProfileEmail = view.findViewById(R.id.tvProfileEmail);
-        tvProfileStreakBadge = view.findViewById(R.id.tvProfileStreakBadge);
-        progressDrillsCompleted = view.findViewById(R.id.progressDrillsCompleted);
-        tvProfileStatsDetail = view.findViewById(R.id.tvProfileStatsDetail);
+        tvQuotaRemaining = view.findViewById(R.id.tvQuotaRemaining);
+        progressQuota = view.findViewById(R.id.progressQuota);
+        tvQuotaDetail = view.findViewById(R.id.tvQuotaDetail);
         tvAuthTypeBadge = view.findViewById(R.id.tvAuthTypeBadge);
         tvSignOutLabel = view.findViewById(R.id.tvSignOutLabel);
         tvProfileBuildMeta = view.findViewById(R.id.tvProfileBuildMeta);
@@ -90,30 +90,36 @@ public class ProfileFragment extends Fragment {
         tvAuthTypeBadge.setText(isGuest ? "Guest" : "Supabase");
         tvSignOutLabel.setText(isGuest ? "Sign In / Switch Account" : "Sign Out");
 
-        List<LocalHistoryStore.SavedSession> sessions = LocalHistoryStore.loadAll(requireContext());
-        int streak = LocalHistoryStore.computeDailyStreak(sessions);
-        int uniqueCompleted = LocalHistoryStore.bestScoresByProblem(sessions).size();
-
-        tvProfileStreakBadge.setText(streak + "d streak");
-        progressDrillsCompleted.setProgress(Math.min(50, uniqueCompleted));
-        String baseStats = sessions.size() + " graded drills · " + uniqueCompleted + "/50 completed";
-        tvProfileStatsDetail.setText(baseStats);
         tvProfileBuildMeta.setText("Vocl v" + BuildConfig.VERSION_NAME + " · Pocket Mode");
 
+        List<LocalHistoryStore.SavedSession> sessions = LocalHistoryStore.loadAll(requireContext());
+        int uniqueCompleted = LocalHistoryStore.bestScoresByProblem(sessions).size();
+        final String drillsNote = sessions.size() + " graded drills · " + uniqueCompleted + " unique";
+
+        progressQuota.setMax(100);
         executor.execute(() -> {
             Models.QuotaStatus quota = WorkerApiClient.fetchQuota(requireContext().getApplicationContext());
             if (quota == null || !isAdded()) return;
-            String quotaLabel;
+            final String remaining;
+            final String detail;
+            final int percent;
             if (quota.isUnlimited) {
-                quotaLabel = "Unlimited";
+                remaining = "Unlimited";
+                detail = "Unlimited daily access · " + drillsNote;
+                percent = 100;
             } else {
+                int limit = Math.max(1, quota.dailyLimitSeconds);
                 int remSec = quota.remainingSeconds != null ? quota.remainingSeconds : 0;
                 int remMin = remSec <= 0 ? 0 : (int) Math.ceil(remSec / 60.0);
-                quotaLabel = remMin + "m left today";
+                remaining = remMin + " min remaining today";
+                detail = remMin + "m left of " + (limit / 60) + "m · " + drillsNote;
+                percent = Math.max(0, Math.min(100, Math.round(remSec * 100f / limit)));
             }
             requireActivity().runOnUiThread(() -> {
                 if (!isAdded()) return;
-                tvProfileStatsDetail.setText(baseStats + " · " + quotaLabel);
+                tvQuotaRemaining.setText(remaining);
+                tvQuotaDetail.setText(detail);
+                progressQuota.setProgress(percent);
             });
         });
     }
