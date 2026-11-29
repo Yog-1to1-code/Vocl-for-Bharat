@@ -732,6 +732,22 @@ input {
   border-radius: var(--radius-card);
 }
 
+.preview-mode-banner {
+  margin: 16px 28px 0;
+  padding: 11px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(245, 166, 35, 0.1);
+  border: 1px solid rgba(245, 166, 35, 0.28);
+  color: #f5c36a;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.preview-mode-banner code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82em;
+}
+
 .error-banner {
   background: var(--vocl-red-bg);
   border: 1px solid var(--vocl-red-border);

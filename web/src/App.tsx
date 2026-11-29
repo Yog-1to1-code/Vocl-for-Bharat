@@ -22,6 +22,7 @@ import {
 } from './lib/api';
 import {
   getStoredAuthUser,
+  isSupabaseConfigured,
   restoreSessionOnBoot,
   signOut as supabaseSignOut,
   type AuthUser,
@@ -89,7 +90,13 @@ export function App() {
     });
   }, []);
 
+  const supabaseConfigured = isSupabaseConfigured();
+  const isPreviewMode = !supabaseConfigured;
+
   useEffect(() => {
+    if (!supabaseConfigured) {
+      return;
+    }
     let active = true;
     void restoreSessionOnBoot()
       .then((restored) => {
@@ -106,10 +113,10 @@ export function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [supabaseConfigured]);
 
   useEffect(() => {
-    if (!authUser) {
+    if (supabaseConfigured && !authUser) {
       setProblems([]);
       setQuota(null);
       setLoadingProblems(false);
@@ -126,14 +133,16 @@ export function App() {
         if (active) setLoadingProblems(false);
       });
 
-    void fetchQuota().then((q) => {
-      if (active && q) setQuota(q);
-    });
+    if (supabaseConfigured) {
+      void fetchQuota().then((q) => {
+        if (active && q) setQuota(q);
+      });
+    }
 
     return () => {
       active = false;
     };
-  }, [authUser]);
+  }, [authUser, supabaseConfigured]);
 
   useEffect(() => {
     return () => {
@@ -178,6 +187,10 @@ export function App() {
 
   const handleStartSession = useCallback(async () => {
     if (!selectedProblem || starting) return;
+    if (isPreviewMode) {
+      setError('API key not set — copy .env.example to .env and configure VITE_SUPABASE_URL & VITE_API_BASE_URL to enable live voice drills.');
+      return;
+    }
     setStarting(true);
     setError(null);
     setMuted(false);
@@ -390,7 +403,7 @@ export function App() {
     setError(null);
   }, []);
 
-  if (!authUser) {
+  if (supabaseConfigured && !authUser) {
     return <AuthScreen onSuccess={handleAuthSuccess} />;
   }
 
@@ -531,6 +544,11 @@ export function App() {
 
       {/* Main Content Area */}
       <div className={`app-main ${screen === 'tabs' ? 'has-mobile-nav' : ''}`}>
+        {isPreviewMode && (
+          <div className="preview-mode-banner" role="status">
+            Local preview mode — API keys not set. Copy <code>.env.example</code> to <code>.env</code> to enable live voice drills &amp; auth.
+          </div>
+        )}
         {screen === 'autopsy' && selectedProblem && scorecard ? (
           <AutopsyScorecard
             problem={selectedProblem}

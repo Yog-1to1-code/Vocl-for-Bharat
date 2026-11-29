@@ -6,6 +6,20 @@
 
 ---
 
+## Quick Start (`docker compose up`)
+
+Run the web UI locally on **http://localhost:3000** with zero `.env` setup required (boots into Local Preview Mode using the bundled 50-drill catalog; copy `.env.example` to `.env` to enable Supabase Auth and live Gemini voice sessions):
+
+```bash
+docker compose up --build
+```
+
+- **Live Web Demo:** https://vocl-demo.pages.dev
+- **Evaluator Login:** `judges@vocl.live` / `Judges123` (unlimited daily quota)
+- **Android Pocket Mode APK:** https://github.com/Yog-1to1-code/Vocl-for-Bharat/releases/latest
+
+---
+
 ## Architecture
 
 ```mermaid

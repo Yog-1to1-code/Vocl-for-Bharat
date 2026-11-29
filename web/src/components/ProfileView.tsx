@@ -7,7 +7,7 @@ import type { ProblemCategory, QuotaStatus } from '../types';
 interface ProfileViewProps {
   sessions: SavedSessionRecord[];
   quota: QuotaStatus | null;
-  authUser: AuthUser;
+  authUser: AuthUser | null;
   onSignOut: () => void;
 }
 
@@ -153,19 +153,29 @@ export function ProfileView({
           <section className="vocl-card">
             <div className="vocl-card-head">
               <span className="section-label">ACCOUNT</span>
-              <span className="cat-green">● Signed In</span>
+              <span className={authUser ? 'cat-green' : 'time-meta'}>
+                {authUser ? '● Signed In' : 'Local Preview'}
+              </span>
             </div>
-            <div className="account-signed-row">
-              <div className="account-email mono">{authUser.email}</div>
-              <button
-                type="button"
-                className="secondary-pill-btn"
-                onClick={onSignOut}
-              >
-                <LogOut size={15} />
-                Sign Out
-              </button>
-            </div>
+            {authUser ? (
+              <div className="account-signed-row">
+                <div className="account-email mono">{authUser.email}</div>
+                <button
+                  type="button"
+                  className="secondary-pill-btn"
+                  onClick={onSignOut}
+                >
+                  <LogOut size={15} />
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <div className="account-signed-row">
+                <div className="account-email">
+                  API keys not set (<code>.env</code> missing)
+                </div>
+              </div>
+            )}
           </section>
         </div>
       </div>
