@@ -76,21 +76,13 @@ jobs:
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/vocl-release.jks
-            cat <<EOF > android/keystore.properties
-          storeFile=vocl-release.jks
-          storePassword=${ANDROID_KEYSTORE_PASSWORD}
-          keyAlias=${ANDROID_KEY_ALIAS}
-          keyPassword=${ANDROID_KEY_PASSWORD}
-          EOF
-            echo "Release keystore configured."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/ci-keystore.jks
+            echo "ANDROID_KEYSTORE_PATH=${{ github.workspace }}/android/app/ci-keystore.jks" >> "$GITHUB_ENV"
+            echo "Consistent CI keystore configured."
           else
-            echo "No release keystore secret set; using default signing config."
+            echo "No ANDROID_KEYSTORE_BASE64 secret set; falling back to debug signing config."
           fi
 
       - name: Build Android Release APK
@@ -100,6 +92,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           JUDGE_BYPASS_CODE: ${{ secrets.JUDGE_BYPASS_CODE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           VERSION_NAME: ${{ steps.meta.outputs.version_name }}
         run: |
           if [ -z "$API_BASE_URL" ] || [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then

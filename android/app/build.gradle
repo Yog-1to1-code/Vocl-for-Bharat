@@ -29,20 +29,26 @@ def judgeCode = resolveConfig('JUDGE_BYPASS_CODE', resolveConfig('JUDGE_CODE', '
 def supabaseUrl = resolveConfig('SUPABASE_URL', '').replaceAll('/+$', '')
 def supabaseAnonKey = resolveConfig('SUPABASE_ANON_KEY', '')
 
-def releaseStoreFile = (localProps.getProperty('RELEASE_STORE_FILE')
+def releaseStoreFile = (System.getenv('ANDROID_KEYSTORE_PATH')
+        ?: localProps.getProperty('RELEASE_STORE_FILE')
         ?: keystoreProps.getProperty('storeFile')
         ?: '').toString().trim()
-def releaseStorePassword = (localProps.getProperty('RELEASE_STORE_PASSWORD')
+def releaseStorePassword = (System.getenv('ANDROID_KEYSTORE_PASSWORD')
+        ?: localProps.getProperty('RELEASE_STORE_PASSWORD')
         ?: keystoreProps.getProperty('storePassword')
         ?: '').toString().trim()
-def releaseKeyAlias = (localProps.getProperty('RELEASE_KEY_ALIAS')
+def releaseKeyAlias = (System.getenv('ANDROID_KEY_ALIAS')
+        ?: localProps.getProperty('RELEASE_KEY_ALIAS')
         ?: keystoreProps.getProperty('keyAlias')
         ?: '').toString().trim()
-def releaseKeyPassword = (localProps.getProperty('RELEASE_KEY_PASSWORD')
+def releaseKeyPassword = (System.getenv('ANDROID_KEY_PASSWORD')
+        ?: localProps.getProperty('RELEASE_KEY_PASSWORD')
         ?: keystoreProps.getProperty('keyPassword')
         ?: '').toString().trim()
 
-def appVersionCode = ((project.findProperty('VERSION_CODE') ?: '1').toString().trim()).toInteger()
+def envRunNumber = System.getenv('GITHUB_RUN_NUMBER')?.toString()?.trim()
+def appVersionCode = ((project.findProperty('VERSION_CODE')
+        ?: (envRunNumber ?: '1')).toString().trim()).toInteger()
 def appVersionName = (project.findProperty('VERSION_NAME') ?: '1.0.0-hackathon').toString().trim()
 
 android {
@@ -63,12 +69,12 @@ android {
     }
 
     signingConfigs {
-        if (!releaseStoreFile.isEmpty()) {
-            release {
-                storeFile rootProject.file(releaseStoreFile)
+        if (!releaseStoreFile.isEmpty() && !releaseStorePassword.isEmpty() && !releaseKeyAlias.isEmpty()) {
+            consistent {
+                storeFile file(releaseStoreFile).isAbsolute() ? file(releaseStoreFile) : rootProject.file(releaseStoreFile)
                 storePassword releaseStorePassword
                 keyAlias releaseKeyAlias
-                keyPassword releaseKeyPassword
+                keyPassword releaseKeyPassword ?: releaseStorePassword
             }
         }
     }
@@ -77,8 +83,8 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            if (signingConfigs.findByName('release') != null) {
-                signingConfig signingConfigs.release
+            if (signingConfigs.findByName('consistent') != null) {
+                signingConfig signingConfigs.consistent
             } else {
                 signingConfig signingConfigs.debug
             }
