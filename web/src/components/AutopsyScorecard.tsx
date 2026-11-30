@@ -6,6 +6,7 @@ import {
   ChevronUp,
   RotateCcw,
 } from 'lucide-react';
+import { extractAxisScore, getScoreColor } from '../lib/scoreColor';
 import type {
   AutopsyScorecard as ScorecardData,
   Problem,
@@ -26,35 +27,19 @@ interface AutopsyScorecardProps {
 
 function getScoreMeta(score: number): {
   color: string;
-  toneClass: string;
   verdict: string;
 } {
+  const color = getScoreColor(score);
   if (score >= 7.5) {
-    return {
-      color: '#30D158',
-      toneClass: 'tone-good',
-      verdict: 'Strong Signal',
-    };
+    return { color, verdict: 'Strong Signal' };
   }
   if (score >= 6.0) {
-    return {
-      color: '#FFD600',
-      toneClass: 'tone-warn',
-      verdict: 'Good Progress',
-    };
+    return { color, verdict: 'Good Progress' };
   }
   if (score >= 4.0) {
-    return {
-      color: '#FF9230',
-      toneClass: 'tone-warn',
-      verdict: 'Needs Work',
-    };
+    return { color, verdict: 'Needs Work' };
   }
-  return {
-    color: '#FF4245',
-    toneClass: 'tone-bad',
-    verdict: 'Needs Fundamentals',
-  };
+  return { color, verdict: 'Needs Fundamentals' };
 }
 
 function formatDuration(totalSec: number): string {
@@ -77,7 +62,7 @@ export function AutopsyScorecard({
   const [transcriptOpen, setTranscriptOpen] = useState(false);
 
   const score = Math.max(0, Math.min(10, scorecard.overallScore));
-  const { color, toneClass, verdict } = getScoreMeta(score);
+  const { color, verdict } = getScoreMeta(score);
 
   const radius = 62;
   const circumference = 2 * Math.PI * radius;
@@ -170,13 +155,17 @@ export function AutopsyScorecard({
                 />
               </svg>
               <div className="svg-ring-center mono">
-                <span className={`ring-score-num ${toneClass}`}>{score}</span>
+                <span className="ring-score-num" style={{ color }}>
+                  {score}
+                </span>
                 <span className="ring-score-denom">/10</span>
               </div>
             </div>
 
             <div className="verdict-row">
-              <div className={`verdict-badge ${toneClass}`}>{verdict}</div>
+              <div className="verdict-badge" style={{ color, borderColor: color }}>
+                {verdict}
+              </div>
               {scorecard.isOptimal && (
                 <span className="personal-best-pill">Optimal</span>
               )}
@@ -219,10 +208,42 @@ export function AutopsyScorecard({
             <h2 className="card-heading">RUBRIC BREAKDOWN</h2>
             <div className="rubric-grid">
               {[
-                { label: 'Problem & Approach', val: scorecard.correctnessScore ?? score },
-                { label: 'Complexity Rigor', val: scorecard.complexityScore ?? score },
-                { label: 'Edge-Case Coverage', val: scorecard.edgeCasesScore ?? score },
-                { label: 'Communication', val: scorecard.communicationScore ?? score },
+                {
+                  label: 'Problem & Approach',
+                  val:
+                    extractAxisScore(
+                      scorecard,
+                      'correctnessScore',
+                      'correctness_score'
+                    ) ?? score,
+                },
+                {
+                  label: 'Complexity Rigor',
+                  val:
+                    extractAxisScore(
+                      scorecard,
+                      'complexityScore',
+                      'complexity_score'
+                    ) ?? score,
+                },
+                {
+                  label: 'Edge-Case Coverage',
+                  val:
+                    extractAxisScore(
+                      scorecard,
+                      'edgeCasesScore',
+                      'edge_cases_score'
+                    ) ?? score,
+                },
+                {
+                  label: 'Communication',
+                  val:
+                    extractAxisScore(
+                      scorecard,
+                      'communicationScore',
+                      'communication_score'
+                    ) ?? score,
+                },
               ].map((dim) => {
                 const dimMeta = getScoreMeta(dim.val);
                 return (
@@ -257,12 +278,23 @@ export function AutopsyScorecard({
             <div className="complexity-diff-grid">
               <div className="diff-pane">
                 <span className="diff-pane-label">YOUR COMPLEXITY</span>
-                <p className="diff-pane-val mono">{scorecard.userComplexity}</p>
+                <p
+                  className="diff-pane-val mono"
+                  style={{
+                    color: scorecard.isOptimal
+                      ? '#30D158'
+                      : score < 4.0
+                        ? '#FF4245'
+                        : '#FF9230',
+                  }}
+                >
+                  {scorecard.userComplexity}
+                </p>
               </div>
               <div className="diff-pane diff-pane-optimal">
                 <span className="diff-pane-label">OPTIMAL TARGET</span>
                 <p className="diff-pane-val mono">
-                  {scorecard.optimalComplexity}
+                  {scorecard.optimalComplexity || problem.optimalComplexity}
                 </p>
               </div>
             </div>

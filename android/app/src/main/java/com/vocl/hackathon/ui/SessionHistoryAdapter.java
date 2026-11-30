@@ -6,11 +6,11 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.vocl.hackathon.R;
 import com.vocl.hackathon.data.LocalHistoryStore;
+import com.vocl.hackathon.model.Models;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -58,9 +58,7 @@ public class SessionHistoryAdapter extends RecyclerView.Adapter<SessionHistoryAd
                 ? String.format(Locale.US, "%d/10", (int) sc)
                 : String.format(Locale.US, "%.1f/10", sc);
         holder.tvScore.setText(scoreText);
-
-        int colorRes = sc >= 7.5 ? R.color.vocl_green : (sc >= 4.5 ? R.color.vocl_amber : R.color.vocl_red);
-        holder.tvScore.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), colorRes));
+        holder.tvScore.setTextColor(Models.scoreColor(sc));
 
         holder.itemView.setOnClickListener(v -> listener.onSessionClicked(item));
     }

@@ -22,6 +22,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.vocl.hackathon.AutopsyScorecardActivity;
 import com.vocl.hackathon.R;
 import com.vocl.hackathon.data.LocalHistoryStore;
+import com.vocl.hackathon.model.Models;
 import com.vocl.hackathon.network.WorkerApiClient;
 
 import java.text.SimpleDateFormat;
@@ -52,6 +53,9 @@ public class GradesFragment extends Fragment {
     private LinearLayout containerEdgeChips;
     private ProgressBar barCorrectness, barComplexity, barEdgeCases, barCommunication;
     private TextView tvValCorrectness, tvValComplexity, tvValEdgeCases, tvValCommunication;
+    private ProgressBar barAvgCorrectness, barAvgComplexity, barAvgEdgeCases, barAvgCommunication;
+    private TextView tvAvgValCorrectness, tvAvgValComplexity, tvAvgValEdgeCases, tvAvgValCommunication;
+    private TextView tvAllTimeCount;
     private TextView tvNextTimeFeedback;
     private SessionHistoryAdapter historyAdapter;
 
@@ -88,6 +92,15 @@ public class GradesFragment extends Fragment {
         tvValComplexity = view.findViewById(R.id.tvValComplexity);
         tvValEdgeCases = view.findViewById(R.id.tvValEdgeCases);
         tvValCommunication = view.findViewById(R.id.tvValCommunication);
+        barAvgCorrectness = view.findViewById(R.id.barAvgCorrectness);
+        barAvgComplexity = view.findViewById(R.id.barAvgComplexity);
+        barAvgEdgeCases = view.findViewById(R.id.barAvgEdgeCases);
+        barAvgCommunication = view.findViewById(R.id.barAvgCommunication);
+        tvAvgValCorrectness = view.findViewById(R.id.tvAvgValCorrectness);
+        tvAvgValComplexity = view.findViewById(R.id.tvAvgValComplexity);
+        tvAvgValEdgeCases = view.findViewById(R.id.tvAvgValEdgeCases);
+        tvAvgValCommunication = view.findViewById(R.id.tvAvgValCommunication);
+        tvAllTimeCount = view.findViewById(R.id.tvAllTimeCount);
         tvNextTimeFeedback = view.findViewById(R.id.tvNextTimeFeedback);
 
         RecyclerView rvHistory = view.findViewById(R.id.rvSessionHistory);
@@ -156,6 +169,7 @@ public class GradesFragment extends Fragment {
         }
         double avg = sum / window;
         tvAvgScore.setText(String.format(Locale.US, "%.1f", avg));
+        tvAvgScore.setTextColor(Models.scoreColor(avg));
         miniBarChart.setScores(chartScores);
 
         if (window >= 2) {
@@ -181,17 +195,23 @@ public class GradesFragment extends Fragment {
         LocalHistoryStore.SavedSession latest = sessions.get(0);
         tvAutopsyDate.setText(formatRelativeDate(latest.completedAtMs));
         tvAutopsyScore.setText(formatScore(latest.scorecard.overallScore));
-        tvAutopsyScore.setTextColor(scoreColor(latest.scorecard.overallScore));
+        tvAutopsyScore.setTextColor(Models.scoreColor(latest.scorecard.overallScore));
         tvAutopsyProblemTitle.setText(latest.problem.title);
         int mins = Math.max(1, (int) Math.round(latest.durationSec / 60.0));
         tvAutopsyMeta.setText(mins + " min · " + latest.problem.category);
 
         tvYourComplexity.setText(latest.scorecard.userComplexity);
+        tvYourComplexity.setTextColor(latest.scorecard.isOptimal
+                ? Color.parseColor("#30D158")
+                : (latest.scorecard.overallScore < 4.0
+                    ? Color.parseColor("#FF4245")
+                    : Color.parseColor("#FF9230")));
         tvOptimalComplexity.setText(
                 latest.scorecard.optimalComplexity.isEmpty()
                         ? latest.problem.optimalComplexity
                         : latest.scorecard.optimalComplexity
         );
+        tvOptimalComplexity.setTextColor(Color.parseColor("#30D158"));
 
         containerEdgeChips.removeAllViews();
         if (latest.scorecard.missedEdgeCases != null && !latest.scorecard.missedEdgeCases.isEmpty()) {
@@ -214,6 +234,13 @@ public class GradesFragment extends Fragment {
         }
         tvNextTimeFeedback.setText(feedback);
 
+        // Latest breakdown: bind exact 4-axis rubric scores from latest.scorecard (matches Autopsy 1:1)
+        bindMetricBar(barCorrectness, tvValCorrectness, latest.scorecard.correctnessScore);
+        bindMetricBar(barComplexity, tvValComplexity, latest.scorecard.complexityScore);
+        bindMetricBar(barEdgeCases, tvValEdgeCases, latest.scorecard.edgeCasesScore);
+        bindMetricBar(barCommunication, tvValCommunication, latest.scorecard.communicationScore);
+
+        // All-time average card across all sessions
         double sumCorrectness = 0, sumComplexity = 0, sumEdgeCases = 0, sumCommunication = 0;
         int validCount = 0;
         for (LocalHistoryStore.SavedSession s : sessions) {
@@ -224,11 +251,14 @@ public class GradesFragment extends Fragment {
             sumCommunication += s.scorecard.communicationScore;
             validCount++;
         }
+        if (tvAllTimeCount != null) {
+            tvAllTimeCount.setText(validCount + (validCount == 1 ? " session" : " sessions"));
+        }
         double denom = Math.max(1, validCount);
-        bindMetricBar(barCorrectness, tvValCorrectness, sumCorrectness / denom);
-        bindMetricBar(barComplexity, tvValComplexity, sumComplexity / denom);
-        bindMetricBar(barEdgeCases, tvValEdgeCases, sumEdgeCases / denom);
-        bindMetricBar(barCommunication, tvValCommunication, sumCommunication / denom);
+        bindMetricBar(barAvgCorrectness, tvAvgValCorrectness, sumCorrectness / denom);
+        bindMetricBar(barAvgComplexity, tvAvgValComplexity, sumComplexity / denom);
+        bindMetricBar(barAvgEdgeCases, tvAvgValEdgeCases, sumEdgeCases / denom);
+        bindMetricBar(barAvgCommunication, tvAvgValCommunication, sumCommunication / denom);
 
         historyAdapter.submitList(sessions);
     }
@@ -236,18 +266,11 @@ public class GradesFragment extends Fragment {
     private void bindMetricBar(ProgressBar bar, TextView label, double score) {
         if (bar == null || label == null) return;
         int pct = Math.max(0, Math.min(100, (int) Math.round(score * 10.0)));
-        int color = rubricColor(score);
+        int color = Models.scoreColor(score);
         bar.setProgress(pct);
         bar.setProgressTintList(ColorStateList.valueOf(color));
         label.setText(String.format(Locale.US, "%.1f/10", score));
         label.setTextColor(color);
-    }
-
-    private static int rubricColor(double score) {
-        if (score >= 7.5) return Color.parseColor("#30D158");
-        if (score >= 6.0) return Color.parseColor("#FFD600");
-        if (score >= 4.0) return Color.parseColor("#FF9230");
-        return Color.parseColor("#FF4245");
     }
 
     private void openScorecard(LocalHistoryStore.SavedSession record) {
@@ -258,12 +281,6 @@ public class GradesFragment extends Fragment {
             intent.putExtra(AutopsyScorecardActivity.EXTRA_DURATION_SEC, record.durationSec);
             startActivity(intent);
         } catch (Exception ignored) {}
-    }
-
-    private int scoreColor(double score) {
-        if (score >= 7.5) return ContextCompat.getColor(requireContext(), R.color.vocl_green);
-        if (score >= 4.5) return ContextCompat.getColor(requireContext(), R.color.vocl_amber);
-        return ContextCompat.getColor(requireContext(), R.color.vocl_red);
     }
 
     private static String formatScore(double score) {

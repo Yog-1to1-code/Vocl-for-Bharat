@@ -10,6 +10,8 @@ import android.view.View;
 
 import androidx.annotation.Nullable;
 
+import com.vocl.hackathon.model.Models;
+
 import java.util.List;
 
 public class MiniBarChartView extends View {
@@ -72,7 +74,12 @@ public class MiniBarChartView extends View {
             float left = i * (barWidth + gap);
             float top = h - barH;
             barRect.set(left, top, left + barWidth, h);
-            canvas.drawRoundRect(barRect, radius, radius, i == n - 1 ? latestBarPaint : dimBarPaint);
+            if (i == n - 1) {
+                latestBarPaint.setColor(Models.scoreColor(scores[i] / 10.0));
+                canvas.drawRoundRect(barRect, radius, radius, latestBarPaint);
+            } else {
+                canvas.drawRoundRect(barRect, radius, radius, dimBarPaint);
+            }
         }
     }
 }

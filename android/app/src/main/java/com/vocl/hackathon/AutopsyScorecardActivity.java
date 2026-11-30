@@ -62,7 +62,7 @@ public class AutopsyScorecardActivity extends AppCompatActivity {
 
             TextView tvScore = findViewById(R.id.tvOverallScore);
             tvScore.setText(scoreLabel);
-            tvScore.setTextColor(scoreColor(scorecard.overallScore));
+            tvScore.setTextColor(Models.scoreColor(scorecard.overallScore));
 
             TextView tvBadge = findViewById(R.id.tvScorecardBadge);
             if (scorecard.isOptimal) {
@@ -75,7 +75,13 @@ public class AutopsyScorecardActivity extends AppCompatActivity {
             bindRubricCell(findViewById(R.id.barAutopsyCommunication), findViewById(R.id.tvRubricCommunication), scorecard.communicationScore);
 
             ((TextView) findViewById(R.id.tvScorecardSummary)).setText(scorecard.summary);
-            ((TextView) findViewById(R.id.tvUserComplexity)).setText(scorecard.userComplexity);
+            TextView tvUserComplexity = findViewById(R.id.tvUserComplexity);
+            tvUserComplexity.setText(scorecard.userComplexity);
+            tvUserComplexity.setTextColor(scorecard.isOptimal
+                    ? android.graphics.Color.parseColor("#30D158")
+                    : (scorecard.overallScore < 4.0
+                        ? android.graphics.Color.parseColor("#FF4245")
+                        : android.graphics.Color.parseColor("#FF9230")));
             ((TextView) findViewById(R.id.tvOptimalComplexity)).setText(
                     scorecard.optimalComplexity.isEmpty() ? problem.optimalComplexity : scorecard.optimalComplexity
             );
@@ -100,7 +106,7 @@ public class AutopsyScorecardActivity extends AppCompatActivity {
     }
 
     private void bindRubricCell(ProgressBar bar, TextView view, double val) {
-        int color = scoreColor(val);
+        int color = Models.scoreColor(val);
         if (bar != null) {
             int pct = Math.max(0, Math.min(100, (int) Math.round(val * 10.0)));
             bar.setProgress(pct);
@@ -109,18 +115,6 @@ public class AutopsyScorecardActivity extends AppCompatActivity {
         if (view != null) {
             view.setText(String.format(Locale.US, "%.1f/10", val));
             view.setTextColor(color);
-        }
-    }
-
-    private int scoreColor(double score) {
-        if (score >= 7.5) {
-            return android.graphics.Color.parseColor("#30D158");
-        } else if (score >= 6.0) {
-            return android.graphics.Color.parseColor("#FFD600");
-        } else if (score >= 4.0) {
-            return android.graphics.Color.parseColor("#FF9230");
-        } else {
-            return android.graphics.Color.parseColor("#FF4245");
         }
     }
 

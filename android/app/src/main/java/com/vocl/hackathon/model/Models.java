@@ -10,6 +10,18 @@ import java.util.List;
 public final class Models {
     private Models() {}
 
+    /**
+     * Shared 4-tier Apple Dark Mode semantic color scale for every score readout.
+     * < 4.0 -> #FF4245 (Red), 4.0-5.9 -> #FF9230 (Orange),
+     * 6.0-7.4 -> #FFD600 (Yellow), >= 7.5 -> #30D158 (Green).
+     */
+    public static int scoreColor(double score) {
+        if (score >= 7.5) return android.graphics.Color.parseColor("#30D158");
+        if (score >= 6.0) return android.graphics.Color.parseColor("#FFD600");
+        if (score >= 4.0) return android.graphics.Color.parseColor("#FF9230");
+        return android.graphics.Color.parseColor("#FF4245");
+    }
+
     public enum LiveSessionState {
         IDLE,
         CONNECTING,

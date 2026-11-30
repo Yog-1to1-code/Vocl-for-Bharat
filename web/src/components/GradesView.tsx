@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronRight, Clock } from 'lucide-react';
+import { extractAxisScore, getScoreColor } from '../lib/scoreColor';
 import type { SavedSessionRecord } from '../lib/storage';
 
 interface GradesViewProps {
@@ -36,38 +37,6 @@ function formatShortDate(iso: string): string {
   } catch {
     return '';
   }
-}
-
-function scoreColorClass(score: number): string {
-  if (score >= 7.5) return 'tone-good';
-  if (score >= 5) return 'tone-warn';
-  return 'tone-bad';
-}
-
-function scoreStrokeColor(score: number): string {
-  if (score >= 7.5) return '#30D158';
-  if (score >= 6.0) return '#FFD600';
-  if (score >= 4.0) return '#FF9230';
-  return '#FF4245';
-}
-
-function extractAxisScore(
-  scorecard: SavedSessionRecord['scorecard'],
-  camelKey:
-    | 'correctnessScore'
-    | 'complexityScore'
-    | 'edgeCasesScore'
-    | 'communicationScore',
-  snakeKey: string
-): number | null {
-  const raw = scorecard as unknown as Record<string, unknown>;
-  const camelVal = raw[camelKey];
-  if (typeof camelVal === 'number' && !Number.isNaN(camelVal)) return camelVal;
-  const snakeVal = raw[snakeKey];
-  if (typeof snakeVal === 'number' && !Number.isNaN(snakeVal)) return snakeVal;
-  const overall = raw.overallScore ?? raw.overall_score;
-  if (typeof overall === 'number' && !Number.isNaN(overall)) return overall;
-  return null;
 }
 
 interface ChartPoint {
@@ -244,13 +213,19 @@ export function GradesView({
             </div>
             <div className="kpi-card">
               <span className="section-label">AVERAGE SCORE</span>
-              <span className={`kpi-value ${scoreColorClass(avgScore)}`}>
+              <span
+                className="kpi-value"
+                style={{ color: getScoreColor(avgScore) }}
+              >
                 {avgScore}/10
               </span>
             </div>
             <div className="kpi-card">
               <span className="section-label">BEST SCORE</span>
-              <span className={`kpi-value ${scoreColorClass(bestScore)}`}>
+              <span
+                className="kpi-value"
+                style={{ color: getScoreColor(bestScore) }}
+              >
                 {bestScore}/10
               </span>
             </div>
@@ -387,7 +362,7 @@ export function GradesView({
                       cx={points[0].x}
                       cy={points[0].y}
                       r={4.5}
-                      fill={scoreStrokeColor(points[0].score)}
+                      fill={getScoreColor(points[0].score)}
                       stroke="#111114"
                       strokeWidth="2"
                     />
@@ -408,14 +383,14 @@ export function GradesView({
                         cx={activePoint.x}
                         cy={activePoint.y}
                         r={9}
-                        fill={scoreStrokeColor(activePoint.score)}
+                        fill={getScoreColor(activePoint.score)}
                         opacity="0.2"
                       />
                       <circle
                         cx={activePoint.x}
                         cy={activePoint.y}
                         r={5}
-                        fill={scoreStrokeColor(activePoint.score)}
+                        fill={getScoreColor(activePoint.score)}
                         stroke="#111114"
                         strokeWidth="2"
                       />
@@ -460,7 +435,7 @@ export function GradesView({
                     <div className="score-tooltip-meta mono">
                       <span>{formatShortDate(activePoint.record.completedAt)}</span>
                       <span>·</span>
-                      <span className={scoreColorClass(activePoint.score)}>
+                      <span style={{ color: getScoreColor(activePoint.score) }}>
                         {activePoint.score}/10
                       </span>
                       <span>·</span>
@@ -475,12 +450,15 @@ export function GradesView({
             <div className="vocl-card rubric-card">
               <div className="vocl-card-head">
                 <span className="section-label">WHERE YOU STAND</span>
-                <span className="time-meta">4-axis avg</span>
+                <span className="time-meta">
+                  All-time avg ({sessions.length}{' '}
+                  {sessions.length === 1 ? 'session' : 'sessions'})
+                </span>
               </div>
 
               <div className="rubric-list">
                 {rubricAverages.map((item) => {
-                  const barColor = scoreStrokeColor(item.avg);
+                  const barColor = getScoreColor(item.avg);
                   return (
                     <div key={item.label} className="rubric-row">
                       <div className="rubric-meta">
@@ -549,9 +527,8 @@ export function GradesView({
 
                 <div className="grades-col-score">
                   <span
-                    className={`grade-score-pill mono ${scoreColorClass(
-                      record.scorecard.overallScore
-                    )}`}
+                    className="grade-score-pill mono"
+                    style={{ color: getScoreColor(record.scorecard.overallScore) }}
                   >
                     {record.scorecard.overallScore}/10
                   </span>

@@ -370,13 +370,13 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Where you stand Section -->
+                <!-- Latest breakdown Section -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
                     android:letterSpacing="-0.02"
-                    android:text="Where you stand"
+                    android:text="Latest breakdown"
                     android:textColor="@color/vocl_text_primary"
                     android:textSize="20sp"
                     android:textStyle="bold" />
@@ -577,6 +577,210 @@
                         android:text="Complete your first audio session to get targeted coaching on complexity and missed edge cases."
                         android:textColor="@color/vocl_text_secondary"
                         android:textSize="14.5sp" />
+                </LinearLayout>
+
+                <!-- All-time average Card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:letterSpacing="-0.02"
+                            android:text="All-time average"
+                            android:textColor="@color/vocl_text_primary"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvAllTimeCount"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text="0 sessions"
+                            android:textColor="@color/vocl_text_muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <!-- All-time Metric 1: Problem & approach -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="144dp"
+                            android:layout_height="wrap_content"
+                            android:text="Problem &amp; approach"
+                            android:textColor="@color/vocl_text_secondary"
+                            android:textSize="13.5sp" />
+
+                        <ProgressBar
+                            android:id="@+id/barAvgCorrectness"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="0dp"
+                            android:layout_height="6dp"
+                            android:layout_marginHorizontal="12dp"
+                            android:layout_weight="1"
+                            android:max="100"
+                            android:progress="0"
+                            android:progressDrawable="@drawable/progress_green" />
+
+                        <TextView
+                            android:id="@+id/tvAvgValCorrectness"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="none"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:gravity="end|center_vertical"
+                            android:maxLines="1"
+                            android:minWidth="54dp"
+                            android:singleLine="true"
+                            android:text="0.0/10"
+                            android:textColor="@color/vocl_text_primary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <!-- All-time Metric 2: Complexity rigor -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="144dp"
+                            android:layout_height="wrap_content"
+                            android:text="Complexity rigor"
+                            android:textColor="@color/vocl_text_secondary"
+                            android:textSize="13.5sp" />
+
+                        <ProgressBar
+                            android:id="@+id/barAvgComplexity"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="0dp"
+                            android:layout_height="6dp"
+                            android:layout_marginHorizontal="12dp"
+                            android:layout_weight="1"
+                            android:max="100"
+                            android:progress="0"
+                            android:progressDrawable="@drawable/progress_green" />
+
+                        <TextView
+                            android:id="@+id/tvAvgValComplexity"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="none"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:gravity="end|center_vertical"
+                            android:maxLines="1"
+                            android:minWidth="54dp"
+                            android:singleLine="true"
+                            android:text="0.0/10"
+                            android:textColor="@color/vocl_text_primary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <!-- All-time Metric 3: Edge-case coverage -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="144dp"
+                            android:layout_height="wrap_content"
+                            android:text="Edge-case coverage"
+                            android:textColor="@color/vocl_text_secondary"
+                            android:textSize="13.5sp" />
+
+                        <ProgressBar
+                            android:id="@+id/barAvgEdgeCases"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="0dp"
+                            android:layout_height="6dp"
+                            android:layout_marginHorizontal="12dp"
+                            android:layout_weight="1"
+                            android:max="100"
+                            android:progress="0"
+                            android:progressDrawable="@drawable/progress_green" />
+
+                        <TextView
+                            android:id="@+id/tvAvgValEdgeCases"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="none"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:gravity="end|center_vertical"
+                            android:maxLines="1"
+                            android:minWidth="54dp"
+                            android:singleLine="true"
+                            android:text="0.0/10"
+                            android:textColor="@color/vocl_text_primary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <!-- All-time Metric 4: Communication -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="144dp"
+                            android:layout_height="wrap_content"
+                            android:text="Communication"
+                            android:textColor="@color/vocl_text_secondary"
+                            android:textSize="13.5sp" />
+
+                        <ProgressBar
+                            android:id="@+id/barAvgCommunication"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="0dp"
+                            android:layout_height="6dp"
+                            android:layout_marginHorizontal="12dp"
+                            android:layout_weight="1"
+                            android:max="100"
+                            android:progress="0"
+                            android:progressDrawable="@drawable/progress_green" />
+
+                        <TextView
+                            android:id="@+id/tvAvgValCommunication"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="none"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:gravity="end|center_vertical"
+                            android:maxLines="1"
+                            android:minWidth="54dp"
+                            android:singleLine="true"
+                            android:text="0.0/10"
+                            android:textColor="@color/vocl_text_primary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- Session History -->
