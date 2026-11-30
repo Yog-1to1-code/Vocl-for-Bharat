@@ -189,6 +189,15 @@ public class GeminiLiveSocket {
             }
             setup.put("sessionResumption", resumption);
 
+            JSONObject vad = new JSONObject();
+            vad.put("disabled", false);
+            vad.put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH");
+
+            JSONObject realtimeInputConfig = new JSONObject();
+            realtimeInputConfig.put("automaticActivityDetection", vad);
+            realtimeInputConfig.put("activityHandling", "START_OF_ACTIVITY_INTERRUPTS");
+            setup.put("realtimeInputConfig", realtimeInputConfig);
+
             JSONObject toolGroup = new JSONObject();
             toolGroup.put("functionDeclarations", session.toolDeclarations);
             setup.put("tools", new JSONArray().put(toolGroup));
@@ -270,11 +279,11 @@ public class GeminiLiveSocket {
 
             if (root.has("setupComplete") && setupDone.compareAndSet(false, true)) {
                 listener.onStateChange(Models.LiveSessionState.LISTENING);
-                // Send hidden opening prompt BEFORE starting mic capture so room noise doesn't interrupt greeting
+                // Stream 16 kHz mic audio immediately from setupComplete so user can barge in during greeting
+                listener.onReady();
                 sendClientText(
                         "Start the interview now. Greet me briefly in 1 sentence and state the problem clearly."
                 );
-                listener.onReady();
                 return;
             }
 

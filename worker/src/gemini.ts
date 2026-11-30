@@ -61,6 +61,16 @@ export async function mintEphemeralToken(env: Env): Promise<string> {
         uses: 1,
         expireTime,
         newSessionExpireTime,
+        fieldMask: 'realtimeInputConfig',
+        bidiGenerateContentSetup: {
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              disabled: false,
+              startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
+            },
+            activityHandling: 'START_OF_ACTIVITY_INTERRUPTS',
+          },
+        },
       }),
     }
   );

@@ -16,7 +16,9 @@ import android.os.Build;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Full-duplex Pocket Mode audio engine:
@@ -57,10 +59,23 @@ public class VoiceAudioEngine {
     private AcousticEchoCanceler aec;
     private NoiseSuppressor noiseSuppressor;
     private Thread captureThread;
+    private Thread playbackThread;
+
+    private static final class PlaybackChunk {
+        final long generation;
+        final byte[] pcmBytes;
+
+        PlaybackChunk(long generation, byte[] pcmBytes) {
+            this.generation = generation;
+            this.pcmBytes = pcmBytes;
+        }
+    }
 
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicBoolean muted = new AtomicBoolean(false);
     private final Object playbackLock = new Object();
+    private final LinkedBlockingQueue<PlaybackChunk> playbackQueue = new LinkedBlockingQueue<>();
+    private final AtomicLong playbackGeneration = new AtomicLong(0);
 
     public VoiceAudioEngine(
             Context context,
@@ -129,7 +144,41 @@ public class VoiceAudioEngine {
                 .setBufferSizeInBytes(minPlayBuf * 2)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build();
+        playbackQueue.clear();
+        playbackGeneration.incrementAndGet();
         audioTrack.play();
+
+        playbackThread = new Thread(() -> {
+            while (running.get() && !Thread.currentThread().isInterrupted()) {
+                PlaybackChunk chunk;
+                try {
+                    chunk = playbackQueue.take();
+                } catch (InterruptedException e) {
+                    break;
+                }
+                if (!running.get() || chunk.generation != playbackGeneration.get()) {
+                    continue;
+                }
+                AudioTrack track = audioTrack;
+                if (track == null) break;
+                int offset = 0;
+                while (offset < chunk.pcmBytes.length
+                        && running.get()
+                        && chunk.generation == playbackGeneration.get()) {
+                    int len = Math.min(PLAYBACK_FRAME_BYTES_40MS, chunk.pcmBytes.length - offset);
+                    if (playbackAmplitudeListener != null) {
+                        playbackAmplitudeListener.onPlaybackAmplitude(
+                                computeRmsAmplitudeSlice(chunk.pcmBytes, offset, len));
+                    }
+                    int written = track.write(chunk.pcmBytes, offset, len, AudioTrack.WRITE_BLOCKING);
+                    if (written <= 0) {
+                        break;
+                    }
+                    offset += written;
+                }
+            }
+        }, "Vocl-AudioTrack");
+        playbackThread.start();
 
         audioRecord.startRecording();
         captureThread = new Thread(() -> {
@@ -158,25 +207,12 @@ public class VoiceAudioEngine {
 
     public void enqueuePcm24k(byte[] pcmBytes) {
         if (!running.get() || pcmBytes == null || pcmBytes.length == 0) return;
-        synchronized (playbackLock) {
-            if (audioTrack == null) return;
-            if (audioTrack.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
-                audioTrack.play();
-            }
-            // Write in 40ms slices so waveform RMS updates in sync with playback cadence
-            int offset = 0;
-            while (offset < pcmBytes.length && running.get()) {
-                int len = Math.min(PLAYBACK_FRAME_BYTES_40MS, pcmBytes.length - offset);
-                if (playbackAmplitudeListener != null) {
-                    playbackAmplitudeListener.onPlaybackAmplitude(computeRmsAmplitudeSlice(pcmBytes, offset, len));
-                }
-                audioTrack.write(pcmBytes, offset, len, AudioTrack.WRITE_BLOCKING);
-                offset += len;
-            }
-        }
+        playbackQueue.offer(new PlaybackChunk(playbackGeneration.get(), pcmBytes));
     }
 
     public void flushPlayback() {
+        playbackGeneration.incrementAndGet();
+        playbackQueue.clear();
         synchronized (playbackLock) {
             if (audioTrack != null) {
                 try {
@@ -194,9 +230,17 @@ public class VoiceAudioEngine {
     public void stop() {
         if (!running.compareAndSet(true, false)) return;
 
+        playbackGeneration.incrementAndGet();
+        playbackQueue.clear();
+
         if (captureThread != null) {
             captureThread.interrupt();
             captureThread = null;
+        }
+        Thread playThread = playbackThread;
+        playbackThread = null;
+        if (playThread != null) {
+            playThread.interrupt();
         }
 
         try {
@@ -223,6 +267,19 @@ public class VoiceAudioEngine {
                 if (audioTrack != null) {
                     audioTrack.pause();
                     audioTrack.flush();
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (playThread != null) {
+            try {
+                playThread.join(250);
+            } catch (InterruptedException ignored) {}
+        }
+
+        synchronized (playbackLock) {
+            try {
+                if (audioTrack != null) {
                     audioTrack.stop();
                     audioTrack.release();
                     audioTrack = null;

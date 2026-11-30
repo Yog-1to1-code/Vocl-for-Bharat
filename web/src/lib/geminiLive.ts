@@ -108,7 +108,6 @@ export class GeminiLiveClient {
   private isPaused = false;
   private closed = false;
   private micTransmissionOpen = false;
-  private micGateTimer: number | null = null;
   private hasDeliveredFirstAudio = false;
   private currentCaption = '';
   private captionTurnEnded = false;
@@ -220,15 +219,11 @@ export class GeminiLiveClient {
             this.callbacks.onStateChange(
               this.isPaused ? 'paused' : 'listening'
             );
+            this.micTransmissionOpen = true;
             if (!isResume) {
-              // Keep mic gated while sending opening prompt so room noise never interrupts greeting
-              this.micTransmissionOpen = false;
               this.sendClientText(
                 'Start the interview now. Greet me briefly in 1 sentence and state the problem clearly.'
               );
-              this.openMicGateSoon(450);
-            } else {
-              this.micTransmissionOpen = true;
             }
             resolve();
             return;
@@ -317,6 +312,13 @@ export class GeminiLiveClient {
           slidingWindow: {},
         },
         sessionResumption: resumeHandle ? { handle: resumeHandle } : {},
+        realtimeInputConfig: {
+          automaticActivityDetection: {
+            disabled: false,
+            startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
+          },
+          activityHandling: 'START_OF_ACTIVITY_INTERRUPTS',
+        },
         tools: [
           {
             functionDeclarations: this.session.toolDeclarations,
@@ -576,18 +578,6 @@ export class GeminiLiveClient {
     this.callbacks.onAmplitude(0);
   }
 
-  private openMicGateSoon(delayMs: number): void {
-    if (this.micGateTimer !== null) {
-      window.clearTimeout(this.micGateTimer);
-    }
-    this.micGateTimer = window.setTimeout(() => {
-      this.micGateTimer = null;
-      if (!this.closed && !this.isPaused) {
-        this.micTransmissionOpen = true;
-      }
-    }, delayMs);
-  }
-
   private updateLiveCaption(chunk: string): void {
     const cleaned = chunk.replace(/\s+/g, ' ').trim();
     if (!cleaned) return;
@@ -658,13 +648,12 @@ export class GeminiLiveClient {
           track.enabled = !this.isMuted;
         }
       }
-      // Keep mic briefly gated while sending hidden resume turn so Gemini speaks first cleanly
-      this.micTransmissionOpen = false;
+      // Resume full-duplex mic streaming immediately so user can interrupt anytime
+      this.micTransmissionOpen = true;
       this.callbacks.onStateChange('listening');
       this.sendClientText(
         'I just resumed the interview after a short pause. Acknowledge briefly in 1 short sentence and prompt me from where we left off.'
       );
-      this.openMicGateSoon(350);
     }
   }
 
@@ -704,10 +693,6 @@ export class GeminiLiveClient {
   teardownImmediately(): void {
     this.closed = true;
     this.micTransmissionOpen = false;
-    if (this.micGateTimer !== null) {
-      window.clearTimeout(this.micGateTimer);
-      this.micGateTimer = null;
-    }
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
