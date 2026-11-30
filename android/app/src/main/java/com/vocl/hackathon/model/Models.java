@@ -193,20 +193,33 @@ public final class Models {
 
         public static AutopsyScorecard fromJson(JSONObject obj) {
             AutopsyScorecard s = new AutopsyScorecard();
-            s.overallScore = obj.optDouble("overallScore", 0.0);
-            s.correctnessScore = obj.optDouble("correctnessScore", s.overallScore);
-            s.complexityScore = obj.optDouble("complexityScore", s.overallScore);
-            s.edgeCasesScore = obj.optDouble("edgeCasesScore", s.overallScore);
-            s.communicationScore = obj.optDouble("communicationScore", s.overallScore);
-            s.isOptimal = obj.optBoolean("isOptimal", false);
-            s.userComplexity = obj.optString("userComplexity", "Not stated");
-            s.optimalComplexity = obj.optString("optimalComplexity", "");
+            if (obj == null) return s;
+            s.overallScore = optDoubleAny(obj, 0.0, "overallScore", "overall_score");
+            s.correctnessScore = optDoubleAny(obj, s.overallScore, "correctnessScore", "correctness_score");
+            s.complexityScore = optDoubleAny(obj, s.overallScore, "complexityScore", "complexity_score");
+            s.edgeCasesScore = optDoubleAny(obj, s.overallScore, "edgeCasesScore", "edge_cases_score");
+            s.communicationScore = optDoubleAny(obj, s.overallScore, "communicationScore", "communication_score");
+            s.isOptimal = obj.has("isOptimal") ? obj.optBoolean("isOptimal", false) : obj.optBoolean("is_optimal", false);
+            s.userComplexity = obj.optString("userComplexity", obj.optString("user_complexity", "Not stated"));
+            s.optimalComplexity = obj.optString("optimalComplexity", obj.optString("optimal_complexity", ""));
             s.missedEdgeCases = toStringList(obj.optJSONArray("missedEdgeCases"));
             s.logicIssues = toStringList(obj.optJSONArray("logicIssues"));
             s.hintsUsed = obj.optInt("hintsUsed", 0);
             s.communicationFeedback = obj.optString("communicationFeedback", "");
             s.summary = obj.optString("summary", "");
             return s;
+        }
+
+        private static double optDoubleAny(JSONObject obj, double fallback, String primaryKey, String secondaryKey) {
+            if (obj.has(primaryKey) && !obj.isNull(primaryKey)) {
+                double val = obj.optDouble(primaryKey, Double.NaN);
+                if (!Double.isNaN(val)) return val;
+            }
+            if (obj.has(secondaryKey) && !obj.isNull(secondaryKey)) {
+                double val = obj.optDouble(secondaryKey, Double.NaN);
+                if (!Double.isNaN(val)) return val;
+            }
+            return fallback;
         }
 
         public JSONObject toJson() throws JSONException {

@@ -1,6 +1,8 @@
 package com.vocl.hackathon.ui;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -212,10 +214,21 @@ public class GradesFragment extends Fragment {
         }
         tvNextTimeFeedback.setText(feedback);
 
-        bindMetricBar(barCorrectness, tvValCorrectness, latest.scorecard.correctnessScore);
-        bindMetricBar(barComplexity, tvValComplexity, latest.scorecard.complexityScore);
-        bindMetricBar(barEdgeCases, tvValEdgeCases, latest.scorecard.edgeCasesScore);
-        bindMetricBar(barCommunication, tvValCommunication, latest.scorecard.communicationScore);
+        double sumCorrectness = 0, sumComplexity = 0, sumEdgeCases = 0, sumCommunication = 0;
+        int validCount = 0;
+        for (LocalHistoryStore.SavedSession s : sessions) {
+            if (s.scorecard == null) continue;
+            sumCorrectness += s.scorecard.correctnessScore;
+            sumComplexity += s.scorecard.complexityScore;
+            sumEdgeCases += s.scorecard.edgeCasesScore;
+            sumCommunication += s.scorecard.communicationScore;
+            validCount++;
+        }
+        double denom = Math.max(1, validCount);
+        bindMetricBar(barCorrectness, tvValCorrectness, sumCorrectness / denom);
+        bindMetricBar(barComplexity, tvValComplexity, sumComplexity / denom);
+        bindMetricBar(barEdgeCases, tvValEdgeCases, sumEdgeCases / denom);
+        bindMetricBar(barCommunication, tvValCommunication, sumCommunication / denom);
 
         historyAdapter.submitList(sessions);
     }
@@ -223,9 +236,18 @@ public class GradesFragment extends Fragment {
     private void bindMetricBar(ProgressBar bar, TextView label, double score) {
         if (bar == null || label == null) return;
         int pct = Math.max(0, Math.min(100, (int) Math.round(score * 10.0)));
+        int color = rubricColor(score);
         bar.setProgress(pct);
-        label.setText(formatScore(score));
-        label.setTextColor(scoreColor(score));
+        bar.setProgressTintList(ColorStateList.valueOf(color));
+        label.setText(String.format(Locale.US, "%.1f / 10", score));
+        label.setTextColor(color);
+    }
+
+    private static int rubricColor(double score) {
+        if (score >= 7.5) return Color.parseColor("#30D158");
+        if (score >= 6.0) return Color.parseColor("#FFD600");
+        if (score >= 4.0) return Color.parseColor("#FF9230");
+        return Color.parseColor("#FF4245");
     }
 
     private void openScorecard(LocalHistoryStore.SavedSession record) {

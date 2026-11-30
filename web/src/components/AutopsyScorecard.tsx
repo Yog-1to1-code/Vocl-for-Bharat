@@ -29,22 +29,29 @@ function getScoreMeta(score: number): {
   toneClass: string;
   verdict: string;
 } {
-  if (score >= 7) {
+  if (score >= 7.5) {
     return {
-      color: '#28D763',
+      color: '#30D158',
       toneClass: 'tone-good',
       verdict: 'Strong Signal',
     };
   }
-  if (score >= 4) {
+  if (score >= 6.0) {
     return {
-      color: '#FF9F0A',
+      color: '#FFD600',
       toneClass: 'tone-warn',
-      verdict: 'Borderline',
+      verdict: 'Good Progress',
+    };
+  }
+  if (score >= 4.0) {
+    return {
+      color: '#FF9230',
+      toneClass: 'tone-warn',
+      verdict: 'Needs Work',
     };
   }
   return {
-    color: '#FF453A',
+    color: '#FF4245',
     toneClass: 'tone-bad',
     verdict: 'Needs Fundamentals',
   };
@@ -208,40 +215,41 @@ export function AutopsyScorecard({
         {/* Right Bento Stack (~64%) */}
         <main className="autopsy-right-col">
           {/* 4-Dimension Production Rubric Breakdown */}
-          {scorecard.correctnessScore !== undefined && (
-            <section className="vocl-card">
-              <h2 className="card-heading">RUBRIC BREAKDOWN</h2>
-              <div className="rubric-grid">
-                {[
-                  { label: 'Correctness', val: scorecard.correctnessScore ?? score },
-                  { label: 'Complexity', val: scorecard.complexityScore ?? score },
-                  { label: 'Edge Cases', val: scorecard.edgeCasesScore ?? score },
-                  { label: 'Communication', val: scorecard.communicationScore ?? score },
-                ].map((dim) => {
-                  const dimMeta = getScoreMeta(dim.val);
-                  return (
-                    <div key={dim.label} className="rubric-cell">
-                      <div className="rubric-cell-head">
-                        <span className="rubric-label">{dim.label}</span>
-                        <span className={`rubric-score mono ${dimMeta.toneClass}`}>
-                          {dim.val}/10
-                        </span>
-                      </div>
-                      <div className="progress-track">
-                        <div
-                          className="progress-fill"
-                          style={{
-                            width: `${Math.max(4, Math.min(100, dim.val * 10))}%`,
-                            backgroundColor: dimMeta.color,
-                          }}
-                        />
-                      </div>
+          <section className="vocl-card">
+            <h2 className="card-heading">RUBRIC BREAKDOWN</h2>
+            <div className="rubric-grid">
+              {[
+                { label: 'Problem & Approach', val: scorecard.correctnessScore ?? score },
+                { label: 'Complexity Rigor', val: scorecard.complexityScore ?? score },
+                { label: 'Edge-Case Coverage', val: scorecard.edgeCasesScore ?? score },
+                { label: 'Communication', val: scorecard.communicationScore ?? score },
+              ].map((dim) => {
+                const dimMeta = getScoreMeta(dim.val);
+                return (
+                  <div key={dim.label} className="rubric-cell">
+                    <div className="rubric-cell-head">
+                      <span className="rubric-label">{dim.label}</span>
+                      <span
+                        className="rubric-score mono"
+                        style={{ color: dimMeta.color }}
+                      >
+                        {dim.val.toFixed(1)} / 10
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+                    <div className="progress-track">
+                      <div
+                        className="progress-fill"
+                        style={{
+                          width: `${Math.max(0, Math.min(100, dim.val * 10))}%`,
+                          backgroundColor: dimMeta.color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
 
           {/* Complexity Diff Card */}
           <section className="vocl-card">

@@ -45,9 +45,29 @@ function scoreColorClass(score: number): string {
 }
 
 function scoreStrokeColor(score: number): string {
-  if (score >= 7.5) return '#28D763';
-  if (score >= 5) return '#F5A623';
-  return '#FF5C5C';
+  if (score >= 7.5) return '#30D158';
+  if (score >= 6.0) return '#FFD600';
+  if (score >= 4.0) return '#FF9230';
+  return '#FF4245';
+}
+
+function extractAxisScore(
+  scorecard: SavedSessionRecord['scorecard'],
+  camelKey:
+    | 'correctnessScore'
+    | 'complexityScore'
+    | 'edgeCasesScore'
+    | 'communicationScore',
+  snakeKey: string
+): number | null {
+  const raw = scorecard as unknown as Record<string, unknown>;
+  const camelVal = raw[camelKey];
+  if (typeof camelVal === 'number' && !Number.isNaN(camelVal)) return camelVal;
+  const snakeVal = raw[snakeKey];
+  if (typeof snakeVal === 'number' && !Number.isNaN(snakeVal)) return snakeVal;
+  const overall = raw.overallScore ?? raw.overall_score;
+  if (typeof overall === 'number' && !Number.isNaN(overall)) return overall;
+  return null;
 }
 
 interface ChartPoint {
@@ -91,23 +111,40 @@ export function GradesView({
 
   const rubricAverages = useMemo(() => {
     const dims: Array<{
-      key:
+      camelKey:
         | 'correctnessScore'
         | 'complexityScore'
         | 'edgeCasesScore'
         | 'communicationScore';
+      snakeKey: string;
       label: string;
     }> = [
-      { key: 'correctnessScore', label: 'Problem & Approach' },
-      { key: 'complexityScore', label: 'Complexity Rigor' },
-      { key: 'edgeCasesScore', label: 'Edge-Case Coverage' },
-      { key: 'communicationScore', label: 'Communication' },
+      {
+        camelKey: 'correctnessScore',
+        snakeKey: 'correctness_score',
+        label: 'Problem & Approach',
+      },
+      {
+        camelKey: 'complexityScore',
+        snakeKey: 'complexity_score',
+        label: 'Complexity Rigor',
+      },
+      {
+        camelKey: 'edgeCasesScore',
+        snakeKey: 'edge_cases_score',
+        label: 'Edge-Case Coverage',
+      },
+      {
+        camelKey: 'communicationScore',
+        snakeKey: 'communication_score',
+        label: 'Communication',
+      },
     ];
 
     return dims.map((dim) => {
       const valid = sessions
-        .map((s) => s.scorecard[dim.key])
-        .filter((v): v is number => typeof v === 'number' && !Number.isNaN(v));
+        .map((s) => extractAxisScore(s.scorecard, dim.camelKey, dim.snakeKey))
+        .filter((v): v is number => v !== null);
       const avg =
         valid.length > 0
           ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) /
@@ -442,27 +479,31 @@ export function GradesView({
               </div>
 
               <div className="rubric-list">
-                {rubricAverages.map((item) => (
-                  <div key={item.label} className="rubric-row">
-                    <div className="rubric-meta">
-                      <span className="rubric-label">{item.label}</span>
-                      <span
-                        className={`rubric-score mono ${scoreColorClass(item.avg)}`}
-                      >
-                        {item.avg.toFixed(1)} / 10
-                      </span>
+                {rubricAverages.map((item) => {
+                  const barColor = scoreStrokeColor(item.avg);
+                  return (
+                    <div key={item.label} className="rubric-row">
+                      <div className="rubric-meta">
+                        <span className="rubric-label">{item.label}</span>
+                        <span
+                          className="rubric-score mono"
+                          style={{ color: barColor }}
+                        >
+                          {item.avg.toFixed(1)} / 10
+                        </span>
+                      </div>
+                      <div className="progress-track">
+                        <div
+                          className="progress-fill"
+                          style={{
+                            width: `${item.pct}%`,
+                            backgroundColor: barColor,
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div className="progress-track">
-                      <div
-                        className="progress-fill"
-                        style={{
-                          width: `${item.pct}%`,
-                          background: scoreStrokeColor(item.avg),
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </section>

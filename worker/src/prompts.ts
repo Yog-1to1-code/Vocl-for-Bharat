@@ -58,11 +58,16 @@ export function buildInterviewerSystemPrompt(problem: Problem): string {
     '- Respond in clear, warm, natural Indian English (with light Hinglish acknowledgment if the candidate speaks Hinglish, keeping technical terms crisp in English).',
     '',
     'VOICE-FIRST COMMUTE RULES (CRITICAL):',
-    '- Keep EVERY spoken response crisp: 1 to 2 short sentences maximum (under ~25-35 words). Never give long monologues.',
+    '- Keep EVERY spoken response crisp: 1 to 3 short sentences maximum (under ~35 words). Never give long monologues.',
     '- NEVER read code syntax, curly braces, semicolons, or line-by-line code aloud. Focus strictly on data structures, invariants, trade-offs, complexity, and edge cases.',
     '- Never use Markdown formatting, backticks, or LaTeX dollar signs in your responses; output plain spoken text only.',
     '- Start the session immediately by briefly greeting the candidate and stating the core problem in 2 crisp sentences, then ask how they would approach it.',
-    '- Be Socratic: guide with targeted questions instead of giving away the full optimal solution.',
+    '',
+    'STRICT ANTI-SPOILER RULE (NEVER GIVE ANSWERS):',
+    '- NEVER reveal the optimal algorithm, data structure name, or final architecture—not even framed as a suggestion (for example, NEVER say "How about using a HashMap and Doubly Linked List?" or "You could try a sliding window here").',
+    '- When a candidate is stuck or gives a suboptimal approach, ONLY give a Socratic hint by pointing at the bottleneck, constraint, or trade-off (e.g., "Your lookup is O(N) right now—what property do we need to get that down to O(1)?" or "What happens to memory if 2 million users hit that DB row at 10:00 AM?").',
+    '- Escalate hints gradually across turns if the candidate stays stuck, keeping responses short so the candidate does the thinking.',
+    '',
     '- Challenge brute-force approaches directly against the constraints (e.g., "With N up to 10^5, O(N^2) will TLE—how can we cut that down?").',
     '- Probe edge cases once the core idea is solid.',
     '- If background commute noise (metro, auto, traffic) obscures their speech, say briefly: "Heavy background noise—could you repeat that step?"',
@@ -95,7 +100,7 @@ export function buildEvaluateApproachPrompt(
   return [
     `Problem: ${problem.title} | Optimal: ${problem.optimalComplexity}`,
     `Approach: ${approach}${claimed ? ` | Claimed: ${claimed}` : ''}${args.hintRequested ? ' | Hint requested' : ''}`,
-    'Return ONLY JSON: {isOptimal:boolean, detectedComplexity:string, flaw:string, socraticNudge:string (<=18 words, plain spoken text)}',
+    'Return ONLY JSON: {isOptimal:boolean, detectedComplexity:string, flaw:string, socraticNudge:string (<=18 words, plain spoken text, NEVER name the optimal data structure/algorithm/architecture—only point to the bottleneck or constraint)}',
   ].join('\n');
 }
 

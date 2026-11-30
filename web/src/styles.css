@@ -2173,10 +2173,9 @@ input {
 }
 
 .progress-track {
-  height: 7px;
+  height: 6px;
   border-radius: var(--radius-pill);
-  background: #08080a;
-  border: 1px solid var(--vocl-border-subtle);
+  background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
 

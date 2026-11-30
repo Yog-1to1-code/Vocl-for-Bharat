@@ -106,12 +106,14 @@ public class AutopsyScorecardActivity extends AppCompatActivity {
     }
 
     private int scoreColor(double score) {
-        if (score >= 7.0) {
-            return ContextCompat.getColor(this, R.color.vocl_green);
+        if (score >= 7.5) {
+            return android.graphics.Color.parseColor("#30D158");
+        } else if (score >= 6.0) {
+            return android.graphics.Color.parseColor("#FFD600");
         } else if (score >= 4.0) {
-            return ContextCompat.getColor(this, R.color.vocl_amber);
+            return android.graphics.Color.parseColor("#FF9230");
         } else {
-            return ContextCompat.getColor(this, R.color.vocl_red);
+            return android.graphics.Color.parseColor("#FF4245");
         }
     }
 
