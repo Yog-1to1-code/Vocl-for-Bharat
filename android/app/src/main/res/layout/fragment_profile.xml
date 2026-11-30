@@ -176,20 +176,6 @@
                         android:textColor="@color/vocl_text_primary"
                         android:textSize="15.5sp"
                         android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvAuthTypeBadge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:background="@drawable/bg_tag_chip"
-                        android:fontFamily="monospace"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="3dp"
-                        android:text="Supabase"
-                        android:textColor="@color/vocl_text_primary"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
 

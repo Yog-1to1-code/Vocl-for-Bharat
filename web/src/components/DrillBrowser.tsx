@@ -242,7 +242,7 @@ export function DrillBrowser({
                 <div className="focused-row-left">
                   <span className="focused-row-title">
                     {problem.leetcodeNumber !== undefined && (
-                      <span className="lc-num-label mono">
+                      <span className="lc-num-label">
                         #{problem.leetcodeNumber}
                       </span>
                     )}

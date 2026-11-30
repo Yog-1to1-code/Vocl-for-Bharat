@@ -38,7 +38,6 @@ public class ProfileFragment extends Fragment {
     private TextView tvQuotaRemaining;
     private ProgressBar progressQuota;
     private TextView tvQuotaDetail;
-    private TextView tvAuthTypeBadge;
     private TextView tvSignOutLabel;
     private TextView tvProfileBuildMeta;
 
@@ -59,7 +58,6 @@ public class ProfileFragment extends Fragment {
         tvQuotaRemaining = view.findViewById(R.id.tvQuotaRemaining);
         progressQuota = view.findViewById(R.id.progressQuota);
         tvQuotaDetail = view.findViewById(R.id.tvQuotaDetail);
-        tvAuthTypeBadge = view.findViewById(R.id.tvAuthTypeBadge);
         tvSignOutLabel = view.findViewById(R.id.tvSignOutLabel);
         tvProfileBuildMeta = view.findViewById(R.id.tvProfileBuildMeta);
 
@@ -86,7 +84,6 @@ public class ProfileFragment extends Fragment {
         tvAvatarInitials.setText(AuthSessionStore.getInitials(requireContext()));
         tvProfileName.setText(AuthSessionStore.getDisplayName(requireContext()));
         tvProfileEmail.setText(AuthSessionStore.getEmail(requireContext()));
-        tvAuthTypeBadge.setText("Supabase");
         tvSignOutLabel.setText("Sign Out");
 
         tvProfileBuildMeta.setText("Vocl v" + BuildConfig.VERSION_NAME + " · Pocket Mode");
