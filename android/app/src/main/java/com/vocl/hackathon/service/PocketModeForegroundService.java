@@ -177,6 +177,8 @@ public class PocketModeForegroundService extends Service {
     private OpusFileRecorder opusRecorder;
     private GeminiLiveSocket liveSocket;
     private Models.StartSessionResponse sessionMeta;
+    private volatile String activeDrillTitle = "Live Vocl Drill";
+    private volatile long sessionStartWallClockMs = 0L;
 
     @Nullable
     @Override
@@ -201,8 +203,13 @@ public class PocketModeForegroundService extends Service {
                 String probJson = intent.getStringExtra(EXTRA_PROBLEM_JSON);
                 if (probJson == null) return START_NOT_STICKY;
                 try {
+                    cleanupResources();
                     Models.Problem problem = Models.Problem.fromJson(new JSONObject(probJson));
-                    promoteToForeground(problem.title);
+                    activeDrillTitle = (problem.title != null && !problem.title.trim().isEmpty())
+                            ? problem.title.trim()
+                            : "Live Vocl Drill";
+                    sessionStartWallClockMs = System.currentTimeMillis();
+                    promoteToForeground(activeDrillTitle);
                     acquireWakeLock();
                     startLiveSession(problem);
                 } catch (Exception e) {
@@ -230,30 +237,51 @@ public class PocketModeForegroundService extends Service {
         return START_NOT_STICKY;
     }
 
-    private void promoteToForeground(String drillTitle) {
+    private Notification buildNotification(String drillTitle, String subtitle) {
         Intent openIntent = new Intent(this, LiveInterviewActivity.class);
-        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingIntent = PendingIntent.getActivity(
                 this,
-                0,
+                101,
                 openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Vocl Interview Active — Tap to return")
-                .setContentText("Pocket Mode active · " + drillTitle)
+        long whenMs = sessionStartWallClockMs > 0L ? sessionStartWallClockMs : System.currentTimeMillis();
+        return new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle(drillTitle)
+                .setContentText(subtitle)
                 .setSmallIcon(R.drawable.ic_vocl_mark)
                 .setOngoing(true)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setUsesChronometer(true)
+                .setShowWhen(true)
+                .setWhen(whenMs)
                 .setContentIntent(pendingIntent)
                 .build();
+    }
+
+    private void promoteToForeground(String drillTitle) {
+        Notification notification = buildNotification(
+                drillTitle,
+                "Live voice drill in progress · Tap to return"
+        );
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         } else {
             startForeground(NOTIFICATION_ID, notification);
+        }
+    }
+
+    private void updateOngoingNotification(String subtitle) {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null) {
+            nm.notify(NOTIFICATION_ID, buildNotification(activeDrillTitle, subtitle));
         }
     }
 
@@ -313,6 +341,13 @@ public class PocketModeForegroundService extends Service {
                             Models.PocketSessionSnapshot snap = Store.get();
                             if (snap.state != Models.LiveSessionState.PAUSED) {
                                 Store.updateLiveAmplitude(level);
+                            }
+                        },
+                        () -> {
+                            Models.PocketSessionSnapshot snap = Store.get();
+                            if (snap.state != Models.LiveSessionState.PAUSED
+                                    && snap.state != Models.LiveSessionState.ENDING) {
+                                togglePause();
                             }
                         }
                 );
@@ -438,6 +473,9 @@ public class PocketModeForegroundService extends Service {
         if (nextPaused) {
             Store.updateLiveAmplitude(0f);
         }
+        updateOngoingNotification(nextPaused
+                ? "Session paused · Tap to return"
+                : "Live voice drill in progress · Tap to return");
         Store.publish(new Models.PocketSessionSnapshot(
                 snap.activeProblem,
                 nextPaused ? Models.LiveSessionState.PAUSED : Models.LiveSessionState.LISTENING,

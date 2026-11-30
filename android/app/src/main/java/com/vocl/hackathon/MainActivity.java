@@ -3,6 +3,8 @@ package com.vocl.hackathon;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -28,8 +30,31 @@ public class MainActivity extends AppCompatActivity
 
     private ViewPager2 viewPager;
     private View cardResumeLiveDrill;
+    private View dotFloatingGlow;
+    private ImageView dotFloatingLive;
     private TextView tvFloatingProblemTitle;
     private TextView tvFloatingTimer;
+
+    private final Handler pulseHandler = new Handler(Looper.getMainLooper());
+    private boolean dotPulseDim = false;
+    private boolean isFloatingDrillActive = false;
+
+    private final Runnable pulseRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isFloatingDrillActive || dotFloatingLive == null || dotFloatingGlow == null) return;
+            dotPulseDim = !dotPulseDim;
+            dotFloatingLive.animate()
+                    .alpha(dotPulseDim ? 0.45f : 1.0f)
+                    .setDuration(500L)
+                    .start();
+            dotFloatingGlow.animate()
+                    .alpha(dotPulseDim ? 0.25f : 1.0f)
+                    .setDuration(500L)
+                    .start();
+            pulseHandler.postDelayed(this, 1000L);
+        }
+    };
 
     private ImageView ivTabDrills, ivTabGrades, ivTabProfile;
     private ImageView dotTabDrills, dotTabGrades, dotTabProfile;
@@ -51,6 +76,8 @@ public class MainActivity extends AppCompatActivity
 
         viewPager = findViewById(R.id.viewPager);
         cardResumeLiveDrill = findViewById(R.id.cardResumeLiveDrill);
+        dotFloatingGlow = findViewById(R.id.dotFloatingGlow);
+        dotFloatingLive = findViewById(R.id.dotFloatingLive);
         tvFloatingProblemTitle = findViewById(R.id.tvFloatingProblemTitle);
         tvFloatingTimer = findViewById(R.id.tvFloatingTimer);
 
@@ -90,8 +117,11 @@ public class MainActivity extends AppCompatActivity
         findViewById(R.id.tabGrades).setOnClickListener(v -> viewPager.setCurrentItem(1, true));
         findViewById(R.id.tabProfile).setOnClickListener(v -> viewPager.setCurrentItem(2, true));
 
-        cardResumeLiveDrill.setOnClickListener(v ->
-                startActivity(new Intent(this, LiveInterviewActivity.class)));
+        cardResumeLiveDrill.setOnClickListener(v -> {
+            Intent resumeIntent = new Intent(this, LiveInterviewActivity.class);
+            resumeIntent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(resumeIntent);
+        });
 
         updateTabHighlight(0);
     }
@@ -104,6 +134,7 @@ public class MainActivity extends AppCompatActivity
 
     @Override
     protected void onStop() {
+        pulseHandler.removeCallbacks(pulseRunnable);
         PocketModeForegroundService.Store.removeListener(this);
         super.onStop();
     }
@@ -124,7 +155,14 @@ public class MainActivity extends AppCompatActivity
             int mins = snap.elapsedSec / 60;
             int secs = snap.elapsedSec % 60;
             tvFloatingTimer.setText(String.format(Locale.US, "%02d:%02d", mins, secs));
+            if (!isFloatingDrillActive) {
+                isFloatingDrillActive = true;
+                pulseHandler.removeCallbacks(pulseRunnable);
+                pulseHandler.post(pulseRunnable);
+            }
         } else {
+            isFloatingDrillActive = false;
+            pulseHandler.removeCallbacks(pulseRunnable);
             cardResumeLiveDrill.setVisibility(View.GONE);
         }
     }

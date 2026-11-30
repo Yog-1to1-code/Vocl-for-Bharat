@@ -1,6 +1,7 @@
 package com.vocl.hackathon;
 
 import android.content.Intent;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -8,6 +9,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
@@ -44,6 +46,18 @@ public class LiveInterviewActivity extends AppCompatActivity
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_live_interview);
+        setVolumeControlStream(AudioManager.STREAM_VOICE_CALL);
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (PocketModeForegroundService.Store.get().state == Models.LiveSessionState.ENDING) {
+                    return;
+                }
+                // Keep PocketModeForegroundService alive in the background and minimize to MainActivity
+                finish();
+            }
+        });
 
         tvProblemTitle = findViewById(R.id.tvLiveProblemTitle);
         tvBriefToggleBadge = findViewById(R.id.tvBriefToggleBadge);

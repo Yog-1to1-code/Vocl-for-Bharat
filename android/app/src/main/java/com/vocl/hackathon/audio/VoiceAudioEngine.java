@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
+import android.media.AudioFocusRequest;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
@@ -33,6 +34,10 @@ public class VoiceAudioEngine {
         void onPlaybackAmplitude(float amplitude);
     }
 
+    public interface AudioFocusLossListener {
+        void onAudioFocusLost();
+    }
+
     private static final int CAPTURE_SAMPLE_RATE = 16000;
     private static final int PLAYBACK_SAMPLE_RATE = 24000;
     private static final int FRAME_BYTES_40MS = 640 * 2; // 640 samples * 2 bytes
@@ -41,7 +46,9 @@ public class VoiceAudioEngine {
     private final AudioManager audioManager;
     private final CaptureListener captureListener;
     private final PlaybackAmplitudeListener playbackAmplitudeListener;
+    private final AudioFocusLossListener audioFocusLossListener;
 
+    private AudioFocusRequest audioFocusRequest;
     private int previousAudioMode = AudioManager.MODE_NORMAL;
     private boolean previousSpeakerphone = false;
 
@@ -58,11 +65,13 @@ public class VoiceAudioEngine {
     public VoiceAudioEngine(
             Context context,
             CaptureListener captureListener,
-            PlaybackAmplitudeListener playbackAmplitudeListener
+            PlaybackAmplitudeListener playbackAmplitudeListener,
+            AudioFocusLossListener audioFocusLossListener
     ) {
         this.audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         this.captureListener = captureListener;
         this.playbackAmplitudeListener = playbackAmplitudeListener;
+        this.audioFocusLossListener = audioFocusLossListener;
     }
 
     @SuppressLint("MissingPermission")
@@ -229,6 +238,26 @@ public class VoiceAudioEngine {
         if (audioManager == null) return;
         previousAudioMode = audioManager.getMode();
         previousSpeakerphone = audioManager.isSpeakerphoneOn();
+
+        try {
+            AudioAttributes focusAttrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build();
+            audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(focusAttrs)
+                    .setAcceptsDelayedFocusGain(false)
+                    .setOnAudioFocusChangeListener(focusChange -> {
+                        if ((focusChange == AudioManager.AUDIOFOCUS_LOSS
+                                || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+                                && audioFocusLossListener != null) {
+                            audioFocusLossListener.onAudioFocusLost();
+                        }
+                    })
+                    .build();
+            audioManager.requestAudioFocus(audioFocusRequest);
+        } catch (Exception ignored) {}
+
         audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -275,6 +304,10 @@ public class VoiceAudioEngine {
     private void restoreAudioRouting() {
         if (audioManager == null) return;
         try {
+            if (audioFocusRequest != null) {
+                audioManager.abandonAudioFocusRequest(audioFocusRequest);
+                audioFocusRequest = null;
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 audioManager.clearCommunicationDevice();
             } else {
