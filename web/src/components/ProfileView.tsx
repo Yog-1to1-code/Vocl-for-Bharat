@@ -31,10 +31,14 @@ export function ProfileView({
       ? 100
       : Math.max(0, Math.min(100, Math.round((quotaRemaining / quotaLimit) * 100)))
     : 0;
+  const isJudgeAccount =
+    authUser?.email?.trim().toLowerCase() === 'judges@vocl.live';
   const quotaLabel = !quota
     ? 'Loading…'
     : quota.isUnlimited
-      ? 'Unlimited'
+      ? isJudgeAccount
+        ? 'Unlimited for judges'
+        : 'Unlimited'
       : `${Math.ceil(quotaRemaining / 60)} min remaining today`;
 
   const stats = useMemo(() => {
@@ -98,7 +102,9 @@ export function ProfileView({
             </div>
             <p className="profile-helper">
               {quota?.isUnlimited
-                ? 'Unlimited daily access'
+                ? isJudgeAccount
+                  ? 'Unlimited daily access for judges'
+                  : 'Unlimited daily access'
                 : `${Math.ceil(quotaRemaining / 60)}m left of ${Math.round(quotaLimit / 60)}m · resets at midnight IST`}
             </p>
           </section>

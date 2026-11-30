@@ -95,6 +95,9 @@ public class ProfileFragment extends Fragment {
         int uniqueCompleted = LocalHistoryStore.bestScoresByProblem(sessions).size();
         final String drillsNote = sessions.size() + " graded drills · " + uniqueCompleted + " unique";
 
+        final boolean isJudgeAccount = "judges@vocl.live".equalsIgnoreCase(
+                AuthSessionStore.getEmail(requireContext()).trim()
+        );
         progressQuota.setMax(100);
         executor.execute(() -> {
             Models.QuotaStatus quota = WorkerApiClient.fetchQuota(requireContext().getApplicationContext());
@@ -103,8 +106,10 @@ public class ProfileFragment extends Fragment {
             final String detail;
             final int percent;
             if (quota.isUnlimited) {
-                remaining = "Unlimited";
-                detail = "Unlimited daily access · " + drillsNote;
+                remaining = isJudgeAccount ? "Unlimited for judges" : "Unlimited";
+                detail = (isJudgeAccount
+                        ? "Unlimited daily access for judges · "
+                        : "Unlimited daily access · ") + drillsNote;
                 percent = 100;
             } else {
                 int limit = Math.max(1, quota.dailyLimitSeconds);
