@@ -590,7 +590,6 @@ export function App() {
           />
         ) : activeTab === 'profile' ? (
           <ProfileView
-            sessions={savedSessions}
             quota={quota}
             authUser={authUser}
             onSignOut={() => void handleSignOut()}
