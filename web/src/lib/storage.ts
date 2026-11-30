@@ -39,6 +39,36 @@ export function saveCompletedSession(
   return next;
 }
 
+export function mergeSavedSessions(
+  cloudSessions: SavedSessionRecord[]
+): SavedSessionRecord[] {
+  const existing = loadSavedSessions();
+  const byId = new Map<string, SavedSessionRecord>();
+  for (const item of existing) {
+    if (item && item.id) byId.set(item.id, item);
+  }
+  for (const cloud of cloudSessions) {
+    if (!cloud || !cloud.id) continue;
+    const prev = byId.get(cloud.id);
+    byId.set(cloud.id, {
+      ...cloud,
+      transcript:
+        cloud.transcript && cloud.transcript.length > 0
+          ? cloud.transcript
+          : prev?.transcript,
+    });
+  }
+  const merged = Array.from(byId.values())
+    .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))
+    .slice(0, 100);
+  try {
+    localStorage.setItem(SESSIONS_KEY, JSON.stringify(merged));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return merged;
+}
+
 export function clearSavedSessions(): void {
   try {
     localStorage.removeItem(SESSIONS_KEY);

@@ -20,15 +20,19 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.vocl.hackathon.AutopsyScorecardActivity;
 import com.vocl.hackathon.R;
 import com.vocl.hackathon.data.LocalHistoryStore;
+import com.vocl.hackathon.network.WorkerApiClient;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class GradesFragment extends Fragment {
 
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private SwipeRefreshLayout swipeRefresh;
     private TextView tvGradesStreak;
     private View cardGradesEmpty;
@@ -92,17 +96,36 @@ public class GradesFragment extends Fragment {
         swipeRefresh.setColorSchemeColors(ContextCompat.getColor(requireContext(), R.color.vocl_green));
         swipeRefresh.setProgressBackgroundColorSchemeColor(ContextCompat.getColor(requireContext(), R.color.vocl_surface));
         swipeRefresh.setOnRefreshListener(() -> {
-            render();
+            syncCloudSessions();
             swipeRefresh.setRefreshing(false);
         });
 
         render();
+        syncCloudSessions();
     }
 
     @Override
     public void onResume() {
         super.onResume();
         render();
+    }
+
+    private void syncCloudSessions() {
+        if (!isAdded()) return;
+        executor.execute(() -> {
+            List<LocalHistoryStore.SavedSession> cloud =
+                    WorkerApiClient.fetchUserSessions(requireContext().getApplicationContext());
+            if (!cloud.isEmpty() && isAdded()) {
+                LocalHistoryStore.mergeCloudSessions(requireContext().getApplicationContext(), cloud);
+                requireActivity().runOnUiThread(this::render);
+            }
+        });
+    }
+
+    @Override
+    public void onDestroy() {
+        executor.shutdownNow();
+        super.onDestroy();
     }
 
     private void render() {

@@ -93,13 +93,23 @@ public class ProfileFragment extends Fragment {
 
         List<LocalHistoryStore.SavedSession> sessions = LocalHistoryStore.loadAll(requireContext());
         int uniqueCompleted = LocalHistoryStore.bestScoresByProblem(sessions).size();
-        final String drillsNote = sessions.size() + " graded drills · " + uniqueCompleted + " unique";
+        final String[] drillsNoteRef = new String[]{
+                sessions.size() + " graded drills · " + uniqueCompleted + " unique"
+        };
 
         final boolean isJudgeAccount = "judges@vocl.live".equalsIgnoreCase(
                 AuthSessionStore.getEmail(requireContext()).trim()
         );
         progressQuota.setMax(100);
         executor.execute(() -> {
+            List<LocalHistoryStore.SavedSession> cloud =
+                    WorkerApiClient.fetchUserSessions(requireContext().getApplicationContext());
+            if (!cloud.isEmpty() && isAdded()) {
+                List<LocalHistoryStore.SavedSession> merged =
+                        LocalHistoryStore.mergeCloudSessions(requireContext().getApplicationContext(), cloud);
+                int mergedUnique = LocalHistoryStore.bestScoresByProblem(merged).size();
+                drillsNoteRef[0] = merged.size() + " graded drills · " + mergedUnique + " unique";
+            }
             Models.QuotaStatus quota = WorkerApiClient.fetchQuota(requireContext().getApplicationContext());
             if (quota == null || !isAdded()) return;
             final String remaining;
@@ -109,14 +119,14 @@ public class ProfileFragment extends Fragment {
                 remaining = isJudgeAccount ? "Unlimited for judges" : "Unlimited";
                 detail = (isJudgeAccount
                         ? "Unlimited daily access for judges · "
-                        : "Unlimited daily access · ") + drillsNote;
+                        : "Unlimited daily access · ") + drillsNoteRef[0];
                 percent = 100;
             } else {
                 int limit = Math.max(1, quota.dailyLimitSeconds);
                 int remSec = quota.remainingSeconds != null ? quota.remainingSeconds : 0;
                 int remMin = remSec <= 0 ? 0 : (int) Math.ceil(remSec / 60.0);
                 remaining = remMin + " min remaining today";
-                detail = remMin + "m left of " + (limit / 60) + "m · " + drillsNote;
+                detail = remMin + "m left of " + (limit / 60) + "m · " + drillsNoteRef[0];
                 percent = Math.max(0, Math.min(100, Math.round(remSec * 100f / limit)));
             }
             requireActivity().runOnUiThread(() -> {
@@ -131,6 +141,7 @@ public class ProfileFragment extends Fragment {
     private void handleSignOut() {
         String token = AuthSessionStore.getAccessToken(requireContext());
         AuthSessionStore.clear(requireContext());
+        LocalHistoryStore.clear(requireContext());
         if (token != null && !token.isEmpty()) {
             executor.execute(() -> SupabaseAuthClient.signOutBestEffort(token));
         }

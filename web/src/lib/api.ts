@@ -9,6 +9,7 @@ import type {
   StartSessionResponse,
   TranscriptTurn,
 } from '../types';
+import type { SavedSessionRecord } from './storage';
 
 async function getAuthHeaders(
   extra?: Record<string, string>
@@ -31,6 +32,23 @@ export async function fetchQuota(): Promise<QuotaStatus | null> {
     return (await res.json()) as QuotaStatus;
   } catch {
     return null;
+  }
+}
+
+export async function fetchUserSessions(): Promise<SavedSessionRecord[]> {
+  try {
+    const res = await apiFetch('/api/sessions', {
+      method: 'GET',
+      headers: await getAuthHeaders(),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as
+      | { sessions?: SavedSessionRecord[] }
+      | SavedSessionRecord[];
+    if (Array.isArray(data)) return data;
+    return Array.isArray(data?.sessions) ? data.sessions : [];
+  } catch {
+    return [];
   }
 }
 

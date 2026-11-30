@@ -17,7 +17,9 @@ import androidx.viewpager2.adapter.FragmentStateAdapter;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.vocl.hackathon.data.AuthSessionStore;
+import com.vocl.hackathon.data.LocalHistoryStore;
 import com.vocl.hackathon.model.Models;
+import com.vocl.hackathon.network.WorkerApiClient;
 import com.vocl.hackathon.service.PocketModeForegroundService;
 import com.vocl.hackathon.ui.DrillsFragment;
 import com.vocl.hackathon.ui.GradesFragment;
@@ -124,6 +126,14 @@ public class MainActivity extends AppCompatActivity
         });
 
         updateTabHighlight(0);
+
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
+            java.util.List<LocalHistoryStore.SavedSession> cloud =
+                    WorkerApiClient.fetchUserSessions(getApplicationContext());
+            if (!cloud.isEmpty()) {
+                LocalHistoryStore.mergeCloudSessions(getApplicationContext(), cloud);
+            }
+        });
     }
 
     @Override

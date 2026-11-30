@@ -18,6 +18,7 @@ import {
   createSignedRecordingUploadUrl,
   getQuotaStatus,
   incrementDailyUsage,
+  listUserCompletedSessions,
   logToolEvent,
   resolveAuthenticatedUser,
 } from './supabase';
@@ -414,6 +415,67 @@ async function handleEndSession(
   return jsonResponse(scorecard, 200, corsHeaders, { 'Cache-Control': 'no-store' });
 }
 
+async function handleGetSessions(
+  request: Request,
+  env: Env,
+  corsHeaders: Record<string, string>
+): Promise<Response> {
+  const authUser = await resolveAuthenticatedUser(
+    env,
+    request.headers.get('Authorization')
+  );
+  if (!authUser) {
+    return jsonResponse(
+      { error: 'unauthorized', message: 'Valid Supabase Auth token required.' },
+      401,
+      corsHeaders,
+      { 'Cache-Control': 'no-store' }
+    );
+  }
+
+  try {
+    const rows = await listUserCompletedSessions(env, authUser.userId);
+    const sessions = rows
+      .filter((row) => row.scorecard !== null)
+      .map((row) => {
+        const problem = getProblemById(row.problem_id) ?? {
+          id: row.problem_id,
+          title: row.problem_id,
+          category: 'DSA' as const,
+          difficulty: 'Medium' as const,
+          estimatedMinutes: 15,
+          tags: [],
+          prompt: '',
+          constraints: [],
+          optimalComplexity: '',
+          expectedEdgeCases: [],
+          socraticHints: [],
+        };
+        return {
+          id: row.id,
+          problem,
+          scorecard: row.scorecard,
+          durationSec: Math.max(0, row.duration_sec ?? 0),
+          completedAt: row.ended_at || row.created_at,
+          transcript: Array.isArray(row.transcript) ? row.transcript : [],
+          audioUploaded: Boolean(row.audio_storage_path),
+        };
+      });
+
+    return jsonResponse({ sessions }, 200, corsHeaders, {
+      'Cache-Control': 'no-store',
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return jsonResponse(
+      { error: 'sessions_fetch_failed', message: msg },
+      502,
+      corsHeaders,
+      { 'Cache-Control': 'no-store' }
+    );
+  }
+}
+
 async function handleGetQuota(
   request: Request,
   env: Env,
@@ -482,6 +544,10 @@ export default {
 
       if (request.method === 'GET' && pathname === '/api/quota') {
         return await handleGetQuota(request, env, corsHeaders);
+      }
+
+      if (request.method === 'GET' && pathname === '/api/sessions') {
+        return await handleGetSessions(request, env, corsHeaders);
       }
 
       if (request.method === 'POST' && pathname === '/api/session/start') {

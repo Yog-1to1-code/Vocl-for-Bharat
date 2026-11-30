@@ -574,7 +574,7 @@ public class PocketModeForegroundService extends Service {
                 );
 
                 Models.PocketSessionSnapshot latest = Store.get();
-                LocalHistoryStore.save(getApplicationContext(), latest.activeProblem, scorecard, durationSec);
+                LocalHistoryStore.save(getApplicationContext(), meta.sessionId, latest.activeProblem, scorecard, durationSec);
                 Store.publish(new Models.PocketSessionSnapshot(
                         latest.activeProblem,
                         Models.LiveSessionState.COMPLETED,

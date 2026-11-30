@@ -18,6 +18,7 @@ import {
   endSession,
   fetchProblems,
   fetchQuota,
+  fetchUserSessions,
   startSession,
 } from './lib/api';
 import {
@@ -29,8 +30,10 @@ import {
 } from './lib/supabaseAuth';
 import { GeminiLiveClient } from './lib/geminiLive';
 import {
+  clearSavedSessions,
   computeDailyStreak,
   loadSavedSessions,
+  mergeSavedSessions,
   saveCompletedSession,
   type SavedSessionRecord,
 } from './lib/storage';
@@ -136,6 +139,11 @@ export function App() {
     if (supabaseConfigured) {
       void fetchQuota().then((q) => {
         if (active && q) setQuota(q);
+      });
+      void fetchUserSessions().then((cloudSessions) => {
+        if (active && cloudSessions.length > 0) {
+          setSavedSessions(mergeSavedSessions(cloudSessions));
+        }
       });
     }
 
@@ -389,6 +397,8 @@ export function App() {
 
   const handleSignOut = useCallback(async () => {
     await supabaseSignOut();
+    clearSavedSessions();
+    setSavedSessions([]);
     setAuthUser(null);
     setQuota(null);
     setSelectedProblem(null);

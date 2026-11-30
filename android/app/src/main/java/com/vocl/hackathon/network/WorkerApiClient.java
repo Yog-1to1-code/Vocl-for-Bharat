@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.vocl.hackathon.BuildConfig;
 import com.vocl.hackathon.data.AuthSessionStore;
+import com.vocl.hackathon.data.LocalHistoryStore;
 import com.vocl.hackathon.model.Models;
 
 import org.json.JSONArray;
@@ -150,6 +151,54 @@ public final class WorkerApiClient {
             }
         } catch (Exception ignored) {}
         return null;
+    }
+
+    public static List<LocalHistoryStore.SavedSession> fetchUserSessions(Context context) {
+        List<LocalHistoryStore.SavedSession> result = new ArrayList<>();
+        try {
+            Request.Builder builder = new Request.Builder()
+                    .url(baseUrl() + "/api/sessions")
+                    .get();
+            attachAuthHeaders(context, builder);
+            try (Response resp = HTTP_CLIENT.newCall(builder.build()).execute()) {
+                if (!resp.isSuccessful() || resp.body() == null) {
+                    return result;
+                }
+                String body = resp.body().string();
+                JSONObject root = new JSONObject(body);
+                JSONArray arr = root.optJSONArray("sessions");
+                if (arr == null) return result;
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject item = arr.optJSONObject(i);
+                    if (item == null) continue;
+                    JSONObject pObj = item.optJSONObject("problem");
+                    JSONObject scObj = item.optJSONObject("scorecard");
+                    if (pObj == null || scObj == null) continue;
+                    LocalHistoryStore.SavedSession s = new LocalHistoryStore.SavedSession();
+                    s.id = item.optString("id", "");
+                    s.problem = Models.Problem.fromJson(pObj);
+                    s.scorecard = Models.AutopsyScorecard.fromJson(scObj);
+                    s.durationSec = item.optInt("durationSec", 0);
+                    String completedAt = item.optString("completedAt", "");
+                    s.completedAtMs = parseIsoTimestampMs(completedAt);
+                    if (!s.id.isEmpty()) {
+                        result.add(s);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return result;
+    }
+
+    private static long parseIsoTimestampMs(String iso) {
+        if (iso == null || iso.trim().isEmpty()) {
+            return System.currentTimeMillis();
+        }
+        try {
+            return java.time.Instant.parse(iso.trim()).toEpochMilli();
+        } catch (Exception e) {
+            return System.currentTimeMillis();
+        }
     }
 
     public static Models.StartSessionResponse startSession(Context context, String problemId) throws IOException, JSONException {

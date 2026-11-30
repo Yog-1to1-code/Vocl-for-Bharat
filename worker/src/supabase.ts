@@ -367,3 +367,40 @@ export async function completeSessionRecord(
     console.error(`Supabase completeSession failed (${res.status}):`, errText);
   }
 }
+
+export interface PersistedSessionRow {
+  id: string;
+  problem_id: string;
+  duration_sec: number | null;
+  scorecard: AutopsyScorecard | null;
+  transcript: TranscriptTurn[] | null;
+  audio_storage_path: string | null;
+  created_at: string;
+  ended_at: string | null;
+}
+
+export async function listUserCompletedSessions(
+  env: Env,
+  userId: string
+): Promise<PersistedSessionRow[]> {
+  const url =
+    `${baseUrl(env)}/rest/v1/sessions` +
+    `?user_id=eq.${encodeURIComponent(userId)}` +
+    `&status=eq.completed` +
+    `&scorecard=not.is.null` +
+    `&select=id,problem_id,duration_sec,scorecard,transcript,audio_storage_path,created_at,ended_at` +
+    `&order=created_at.desc&limit=100`;
+
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: supabaseHeaders(env),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Supabase listSessions failed (${res.status}): ${errText}`);
+  }
+
+  const rows = (await res.json()) as PersistedSessionRow[];
+  return Array.isArray(rows) ? rows : [];
+}

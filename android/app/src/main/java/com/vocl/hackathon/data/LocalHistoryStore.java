@@ -24,7 +24,7 @@ public final class LocalHistoryStore {
 
     private static final String PREFS = "vocl_hackathon_history";
     private static final String KEY_SESSIONS = "saved_sessions_v1";
-    private static final int MAX_SESSIONS = 50;
+    private static final int MAX_SESSIONS = 100;
 
     public static final class SavedSession {
         public String id;
@@ -66,22 +66,57 @@ public final class LocalHistoryStore {
     }
 
     public static void save(Context ctx, Models.Problem problem, Models.AutopsyScorecard scorecard, int durationSec) {
+        save(ctx, null, problem, scorecard, durationSec);
+    }
+
+    public static void save(Context ctx, String sessionId, Models.Problem problem, Models.AutopsyScorecard scorecard, int durationSec) {
         if (problem == null || scorecard == null) return;
         List<SavedSession> existing = loadAll(ctx);
         SavedSession record = new SavedSession();
-        record.id = problem.id + "_" + System.currentTimeMillis();
+        record.id = (sessionId != null && !sessionId.trim().isEmpty())
+                ? sessionId.trim()
+                : (problem.id + "_" + System.currentTimeMillis());
         record.problem = problem;
         record.scorecard = scorecard;
         record.durationSec = durationSec;
         record.completedAtMs = System.currentTimeMillis();
 
-        existing.add(0, record);
-        if (existing.size() > MAX_SESSIONS) {
-            existing = existing.subList(0, MAX_SESSIONS);
-        }
-
-        JSONArray arr = new JSONArray();
+        List<SavedSession> next = new ArrayList<>();
+        next.add(record);
         for (SavedSession s : existing) {
+            if (s != null && !record.id.equals(s.id)) {
+                next.add(s);
+            }
+        }
+        persistList(ctx, next);
+    }
+
+    public static synchronized List<SavedSession> mergeCloudSessions(Context ctx, List<SavedSession> cloudSessions) {
+        List<SavedSession> existing = loadAll(ctx);
+        if (cloudSessions == null || cloudSessions.isEmpty()) {
+            return existing;
+        }
+        Map<String, SavedSession> byId = new HashMap<>();
+        for (SavedSession s : existing) {
+            if (s != null && s.id != null && !s.id.isEmpty()) {
+                byId.put(s.id, s);
+            }
+        }
+        for (SavedSession cloud : cloudSessions) {
+            if (cloud != null && cloud.id != null && !cloud.id.isEmpty()) {
+                byId.put(cloud.id, cloud);
+            }
+        }
+        List<SavedSession> merged = new ArrayList<>(byId.values());
+        merged.sort((a, b) -> Long.compare(b.completedAtMs, a.completedAtMs));
+        persistList(ctx, merged);
+        return loadAll(ctx);
+    }
+
+    private static void persistList(Context ctx, List<SavedSession> list) {
+        List<SavedSession> capped = list.size() > MAX_SESSIONS ? list.subList(0, MAX_SESSIONS) : list;
+        JSONArray arr = new JSONArray();
+        for (SavedSession s : capped) {
             arr.put(s.toJson());
         }
         prefs(ctx).edit().putString(KEY_SESSIONS, arr.toString()).apply();
