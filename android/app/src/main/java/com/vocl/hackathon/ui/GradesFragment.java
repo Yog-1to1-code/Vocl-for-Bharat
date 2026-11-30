@@ -239,7 +239,7 @@ public class GradesFragment extends Fragment {
         int color = rubricColor(score);
         bar.setProgress(pct);
         bar.setProgressTintList(ColorStateList.valueOf(color));
-        label.setText(String.format(Locale.US, "%.1f / 10", score));
+        label.setText(String.format(Locale.US, "%.1f/10", score));
         label.setTextColor(color);
     }
 

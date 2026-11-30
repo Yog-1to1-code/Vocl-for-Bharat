@@ -1,7 +1,9 @@
 package com.vocl.hackathon;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -67,10 +69,10 @@ public class AutopsyScorecardActivity extends AppCompatActivity {
                 tvBadge.setText("OPTIMAL · AUTOPSY VERDICT");
             }
 
-            bindRubricCell(findViewById(R.id.tvRubricCorrectness), scorecard.correctnessScore);
-            bindRubricCell(findViewById(R.id.tvRubricComplexity), scorecard.complexityScore);
-            bindRubricCell(findViewById(R.id.tvRubricEdgeCases), scorecard.edgeCasesScore);
-            bindRubricCell(findViewById(R.id.tvRubricCommunication), scorecard.communicationScore);
+            bindRubricCell(findViewById(R.id.barAutopsyCorrectness), findViewById(R.id.tvRubricCorrectness), scorecard.correctnessScore);
+            bindRubricCell(findViewById(R.id.barAutopsyComplexity), findViewById(R.id.tvRubricComplexity), scorecard.complexityScore);
+            bindRubricCell(findViewById(R.id.barAutopsyEdgeCases), findViewById(R.id.tvRubricEdgeCases), scorecard.edgeCasesScore);
+            bindRubricCell(findViewById(R.id.barAutopsyCommunication), findViewById(R.id.tvRubricCommunication), scorecard.communicationScore);
 
             ((TextView) findViewById(R.id.tvScorecardSummary)).setText(scorecard.summary);
             ((TextView) findViewById(R.id.tvUserComplexity)).setText(scorecard.userComplexity);
@@ -97,12 +99,17 @@ public class AutopsyScorecardActivity extends AppCompatActivity {
         }
     }
 
-    private void bindRubricCell(TextView view, double val) {
-        String label = (val % 1.0 == 0.0)
-                ? String.format(Locale.US, "%d/10", (int) val)
-                : String.format(Locale.US, "%.1f/10", val);
-        view.setText(label);
-        view.setTextColor(scoreColor(val));
+    private void bindRubricCell(ProgressBar bar, TextView view, double val) {
+        int color = scoreColor(val);
+        if (bar != null) {
+            int pct = Math.max(0, Math.min(100, (int) Math.round(val * 10.0)));
+            bar.setProgress(pct);
+            bar.setProgressTintList(ColorStateList.valueOf(color));
+        }
+        if (view != null) {
+            view.setText(String.format(Locale.US, "%.1f/10", val));
+            view.setTextColor(color);
+        }
     }
 
     private int scoreColor(double score) {

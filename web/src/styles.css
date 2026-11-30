@@ -1647,6 +1647,9 @@ input {
 .rubric-score {
   font-size: 0.84rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .quota-notice-pill {
@@ -2003,6 +2006,8 @@ input {
   font-size: 0.8rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .grades-empty {
@@ -2173,9 +2178,10 @@ input {
 }
 
 .progress-track {
-  height: 6px;
+  height: 7px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.08);
+  background: #08080a;
+  border: 1px solid var(--vocl-border-subtle);
   overflow: hidden;
 }
 

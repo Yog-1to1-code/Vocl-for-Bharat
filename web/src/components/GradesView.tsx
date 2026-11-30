@@ -489,7 +489,7 @@ export function GradesView({
                           className="rubric-score mono"
                           style={{ color: barColor }}
                         >
-                          {item.avg.toFixed(1)} / 10
+                          {item.avg.toFixed(1)}/10
                         </span>
                       </div>
                       <div className="progress-track">

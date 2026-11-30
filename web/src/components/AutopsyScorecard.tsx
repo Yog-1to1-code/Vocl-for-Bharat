@@ -233,7 +233,7 @@ export function AutopsyScorecard({
                         className="rubric-score mono"
                         style={{ color: dimMeta.color }}
                       >
-                        {dim.val.toFixed(1)} / 10
+                        {dim.val.toFixed(1)}/10
                       </span>
                     </div>
                     <div className="progress-track">
