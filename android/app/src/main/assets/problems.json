@@ -855,6 +855,34 @@
     ]
   },
   {
+    "id": "dsa-bulb-switcher",
+    "title": "Bulb Switcher",
+    "leetcodeNumber": 319,
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 9,
+    "tags": [
+      "Math",
+      "Brainteaser"
+    ],
+    "prompt": "There are n bulbs initially off. In round 1 you turn on all bulbs, in round 2 you toggle every second bulb, and in round i you toggle every i-th bulb. Return the number of bulbs on after n rounds. For example, with n = 3 the final state is on, off, off, so the answer is 1. What pattern determines whether a bulb ends up on?",
+    "constraints": [
+      "0 <= n <= 10^9"
+    ],
+    "optimalComplexity": "O(1) time, O(1) space (floor(sqrt(n)))",
+    "expectedEdgeCases": [
+      "n = 0 returns 0",
+      "n = 1 returns 1",
+      "Bulb k is toggled once for each divisor of k, so it ends on exactly when k is a perfect square",
+      "Very large n up to 10^9, so simulating all rounds is far too slow"
+    ],
+    "socraticHints": [
+      "How many times is bulb k toggled in total, and what does that count have to do with its divisors?",
+      "Why do divisors normally pair up into two, and which numbers are left with an unpaired divisor?",
+      "Only perfect squares end on, so return the integer square root of n using integer arithmetic, not floating-point rounding."
+    ]
+  },
+  {
     "id": "dsa-coin-change-min-coins",
     "title": "Coin Change (Minimum Coins)",
     "leetcodeNumber": 322,
@@ -916,6 +944,37 @@
       "Why can't you safely shrink a two-pointer sliding window when negative numbers are allowed?",
       "If prefix[j] is the running sum up to index j, what earlier prefix sum value must exist for a subarray ending at j to sum to k?",
       "Maintain a HashMap of prefixSum -> frequency initialized with {0: 1}. At each element, add freq[currSum - k] to count, then increment freq[currSum]."
+    ]
+  },
+  {
+    "id": "dsa-bulb-switcher-ii",
+    "title": "Bulb Switcher II",
+    "leetcodeNumber": 672,
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 11,
+    "tags": [
+      "Math",
+      "Bit Manipulation",
+      "Depth-First Search",
+      "Breadth-First Search"
+    ],
+    "prompt": "There are n bulbs, all initially on, and four buttons: flip all bulbs, flip all even-labeled bulbs, flip all odd-labeled bulbs, or flip bulbs whose label is 1 mod 3. You must press buttons exactly presses times in total, choosing any button each press. Return the number of different bulb statuses reachable. For example, with n = 2 and presses = 1 there are 3 reachable statuses.",
+    "constraints": [
+      "1 <= n <= 1000",
+      "0 <= presses <= 1000"
+    ],
+    "optimalComplexity": "O(1) time, O(1) space (Parity case analysis on presses and n)",
+    "expectedEdgeCases": [
+      "presses = 0 always gives exactly 1 status",
+      "n = 1: buttons 2 and 4 have no effect, so at most 2 statuses",
+      "presses = 1 gives min(4, 2^n) patterns capped by the distinct buttons",
+      "For presses >= 3 the count saturates (capped by 2^n for tiny n)"
+    ],
+    "socraticHints": [
+      "Only the parity of presses on each button affects the final status, so how many distinct parity patterns can four buttons produce?",
+      "Why does the exact presses count beyond 3 stop changing the reachable set, and why do n = 1 and n = 2 cap the count at 2^n?",
+      "Split on presses equal to 0, 1, 2, or at least 3, and on n equal to 1, 2, or at least 3, then return the saturated pattern count for that case."
     ]
   },
   {
@@ -1010,6 +1069,310 @@
       "Why does running DFS or single-source BFS from each rotten orange separately fail or become inefficient?",
       "How do you simulate all initially rotten oranges spreading simultaneously at minute 0?",
       "Push all initially rotten cells into one BFS queue and count fresh oranges. Process level by level, decrementing freshCount when rotting neighbors; return minutes if freshCount == 0 else -1."
+    ]
+  },
+  {
+    "id": "dsa-count-negative-numbers-in-a-sorted-matrix",
+    "title": "Count Negative Numbers in a Sorted Matrix",
+    "leetcodeNumber": 1351,
+    "category": "DSA",
+    "difficulty": "Easy",
+    "estimatedMinutes": 7,
+    "tags": [
+      "Array",
+      "Binary Search",
+      "Matrix"
+    ],
+    "prompt": "Given an m by n matrix sorted in non-increasing order both row-wise and column-wise, return the number of negative numbers in the matrix. For example, the matrix [[4,3,2,-1],[3,2,1,-1],[1,1,-1,-2],[-1,-1,-2,-3]] contains 8 negative numbers. How do you avoid scanning every cell?",
+    "constraints": [
+      "m == grid.length",
+      "n == grid[i].length",
+      "1 <= m, n <= 100",
+      "-100 <= grid[i][j] <= 100"
+    ],
+    "optimalComplexity": "O(m + n) time, O(1) space (Staircase walk); O(m log n) with per-row binary search",
+    "expectedEdgeCases": [
+      "No negative numbers at all returns 0",
+      "Entire matrix is negative",
+      "All zeros (zero is not negative)",
+      "Staircase walk must start at a corner where moving left increases values and moving up decreases them"
+    ],
+    "socraticHints": [
+      "If you start at the bottom-left corner, what does a negative cell tell you about every cell above it in that column?",
+      "Conversely, if a cell is non-negative, which direction can you safely move?",
+      "Walk the staircase from bottom-left: when grid[row][col] < 0, add row + 1 negatives in that column and move right; otherwise move up."
+    ]
+  },
+  {
+    "id": "dsa-richest-customer-wealth",
+    "title": "Richest Customer Wealth",
+    "leetcodeNumber": 1672,
+    "category": "DSA",
+    "difficulty": "Easy",
+    "estimatedMinutes": 7,
+    "tags": [
+      "Array",
+      "Matrix"
+    ],
+    "prompt": "Given an m by n grid accounts where accounts[i][j] is the money customer i has in bank j, return the wealth of the richest customer. A customer's wealth is their total money across all banks. For example, accounts = [[1,2,3],[3,2,1]] gives both customers wealth 6, so the answer is 6.",
+    "constraints": [
+      "m == accounts.length",
+      "n == accounts[i].length",
+      "1 <= m, n <= 50",
+      "1 <= accounts[i][j] <= 100"
+    ],
+    "optimalComplexity": "O(m * n) time, O(1) extra space",
+    "expectedEdgeCases": [
+      "Tied richest customers (return the shared maximum wealth)",
+      "Single customer with a single bank",
+      "Resetting the per-customer running sum between rows",
+      "Maximum wealth can reach 50 * 100 = 5000, well within integer range"
+    ],
+    "socraticHints": [
+      "What is the wealth of one customer in terms of their row?",
+      "Do you need to store every customer's wealth, or only the best seen so far?",
+      "Sum each row, track the maximum row sum, reset the running sum per row, and return the maximum."
+    ]
+  },
+  {
+    "id": "dsa-count-of-matches-in-tournament",
+    "title": "Count of Matches in Tournament",
+    "leetcodeNumber": 1688,
+    "category": "DSA",
+    "difficulty": "Easy",
+    "estimatedMinutes": 7,
+    "tags": [
+      "Math",
+      "Simulation"
+    ],
+    "prompt": "A tournament with n teams plays matches round by round: with an even number of teams, half play matches and half advance; with an odd number, one team advances untouched and the rest pair up. Return the total number of matches played until a winner is decided. For example, n = 7 produces 3 + 2 + 1 = 6 matches.",
+    "constraints": [
+      "1 <= n <= 200"
+    ],
+    "optimalComplexity": "O(1) time, O(1) space (n - 1); O(log n) rounds by simulation",
+    "expectedEdgeCases": [
+      "n = 1: no matches are played, answer 0",
+      "Every match eliminates exactly one team",
+      "Odd n: the bye team advances without a match",
+      "Answer is always n - 1 regardless of byes"
+    ],
+    "socraticHints": [
+      "How many teams leave the tournament in each match, win or lose?",
+      "If a champion must remain at the end, how many teams must be eliminated in total?",
+      "Each match eliminates exactly one team, so the total number of matches is n - 1; simulating rounds with integer division gives the same result."
+    ]
+  },
+  {
+    "id": "dsa-count-square-sum-triples",
+    "title": "Count Square Sum Triples",
+    "leetcodeNumber": 1925,
+    "category": "DSA",
+    "difficulty": "Easy",
+    "estimatedMinutes": 7,
+    "tags": [
+      "Math",
+      "Enumeration"
+    ],
+    "prompt": "A square triple (a, b, c) satisfies a squared plus b squared equals c squared. Given n, return the number of square triples with 1 <= a, b, c <= n. For example, n = 5 gives 2 triples: (3,4,5) and (4,3,5), since a and b are ordered.",
+    "constraints": [
+      "1 <= n <= 250"
+    ],
+    "optimalComplexity": "O(n^2) time, O(1) extra space (Enumerate a, b and test if a^2 + b^2 is a perfect square <= n^2)",
+    "expectedEdgeCases": [
+      "(a, b, c) and (b, a, c) count as separate triples when a != b",
+      "No triples exist for small n like n < 5, return 0",
+      "c must also be <= n, not just a and b",
+      "Check integer square roots exactly instead of trusting floating-point sqrt"
+    ],
+    "socraticHints": [
+      "With n <= 250, why is enumerating every pair (a, b) fast enough?",
+      "For a fixed pair, how do you test whether a^2 + b^2 is the square of an integer c <= n without floating-point errors?",
+      "For each a and b from 1 to n, compute s = a*a + b*b, take c = integer sqrt of s, and count it when c <= n and c*c == s."
+    ]
+  },
+  {
+    "id": "dsa-sum-of-subarray-ranges",
+    "title": "Sum of Subarray Ranges",
+    "leetcodeNumber": 2104,
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": [
+      "Array",
+      "Stack",
+      "Monotonic Stack"
+    ],
+    "prompt": "The range of a subarray is its largest element minus its smallest element. Given an integer array nums, return the sum of the ranges of all subarrays. For example, nums = [1,2,3] has ranges 0, 0, 0, 1, 1, 2 summing to 4. Can you compute this faster than checking every subarray?",
+    "constraints": [
+      "1 <= nums.length <= 1000",
+      "-10^9 <= nums[i] <= 10^9",
+      "Follow-up: find an O(n) time solution"
+    ],
+    "optimalComplexity": "O(n) time, O(n) space (Sum of subarray maximums minus sum of subarray minimums, monotonic stacks); O(n^2) brute force",
+    "expectedEdgeCases": [
+      "Single-element subarrays always have range 0",
+      "Duplicate values: the contribution boundaries must break ties consistently to avoid double counting",
+      "Negative numbers and large magnitudes make the answer exceed 32-bit range, use 64-bit sum",
+      "n = 1000 makes the O(n^2) enumeration acceptable but O(n) is the follow-up"
+    ],
+    "socraticHints": [
+      "Can the total be rewritten as a sum over subarrays of maximums minus a sum over subarrays of minimums, computed separately?",
+      "For each element, over which subarrays is it the designated maximum (or minimum), and how do monotonic stacks find those boundaries in one pass?",
+      "Compute sum of subarray maximums and sum of subarray minimums with monotonic stacks, handling equal elements with one strict and one non-strict comparison, then subtract."
+    ]
+  },
+  {
+    "id": "dsa-minimum-element-after-replacement-with-digit-sum",
+    "title": "Minimum Element After Replacement With Digit Sum",
+    "leetcodeNumber": 3300,
+    "category": "DSA",
+    "difficulty": "Easy",
+    "estimatedMinutes": 7,
+    "tags": [
+      "Array",
+      "Math"
+    ],
+    "prompt": "Given an integer array nums, replace each element with the sum of its digits, then return the minimum element after all replacements. For example, nums = [10,12,13,14] becomes [1,3,4,5], so the answer is 1.",
+    "constraints": [
+      "1 <= nums.length <= 100",
+      "1 <= nums[i] <= 10^4"
+    ],
+    "optimalComplexity": "O(N * digits) time, O(1) extra space",
+    "expectedEdgeCases": [
+      "Single-element array",
+      "Element equal to 1 has digit sum 1 and is automatically the minimum candidate",
+      "999 becomes 27, digit sums can exceed 9",
+      "nums[i] = 10000 has digit sum 1"
+    ],
+    "socraticHints": [
+      "Do you need to build the replaced array, or can you track the minimum digit sum in the same pass?",
+      "How do you extract digits with repeated modulo and division by 10?",
+      "For each number compute its digit sum in O(digits) time, keep the running minimum, and return it."
+    ]
+  },
+  {
+    "id": "dsa-minimum-deletions-for-at-most-k-distinct-characters",
+    "title": "Minimum Deletions for At Most K Distinct Characters",
+    "leetcodeNumber": 3545,
+    "category": "DSA",
+    "difficulty": "Easy",
+    "estimatedMinutes": 7,
+    "tags": [
+      "Hash Table",
+      "String",
+      "Greedy",
+      "Sorting",
+      "Counting"
+    ],
+    "prompt": "Given a lowercase string s and an integer k, delete some characters so the resulting string has at most k distinct characters. Return the minimum number of deletions. For example, s = abc with k = 2 needs 1 deletion, removing any one character entirely.",
+    "constraints": [
+      "1 <= s.length <= 16",
+      "1 <= k <= 16",
+      "s consists only of lowercase English letters"
+    ],
+    "optimalComplexity": "O(n + 26 log 26) time, O(26) space (Count frequencies, delete whole characters with smallest frequencies first)",
+    "expectedEdgeCases": [
+      "Distinct character count already <= k returns 0 deletions",
+      "k >= 26 keeps every character",
+      "Deleting a character means deleting all its occurrences, you cannot partially delete a character that stays",
+      "Frequencies of absent letters are zero and must not be counted as distinct characters"
+    ],
+    "socraticHints": [
+      "Deleting part of a character's occurrences never reduces the distinct count, so what unit do deletions happen in?",
+      "To remove (distinct - k) characters at minimum cost, which characters should go first?",
+      "Count frequencies of present letters, sort ascending, and sum the smallest (distinct - k) frequencies as deletions."
+    ]
+  },
+  {
+    "id": "dsa-maximum-product-of-three-elements-after-one-replacement",
+    "title": "Maximum Product of Three Elements After One Replacement",
+    "leetcodeNumber": 3732,
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 10,
+    "tags": [
+      "Array",
+      "Math",
+      "Greedy",
+      "Sorting"
+    ],
+    "prompt": "You must replace exactly one element of nums with any integer between -100,000 and 100,000 inclusive. Afterwards, maximize the product of any three elements at distinct indices. For example, nums = [-5,7,0] becomes [-5,7,-100000] for a product of 3,500,000. Which values can the replacement usefully take?",
+    "constraints": [
+      "3 <= nums.length <= 10^5",
+      "-10^5 <= nums[i] <= 10^5",
+      "Exactly one element is replaced; its new value lies in [-10^5, 10^5]"
+    ],
+    "optimalComplexity": "O(n) time, O(1) extra space (Track two largest and two smallest values, try pairing same-sign extremes with +10^5 or -10^5)",
+    "expectedEdgeCases": [
+      "All zeros, e.g. [0,10,0]: at least one chosen element stays 0, answer 0",
+      "All-negative arrays: pick two negative extremes and replace a spare element with +10^5",
+      "Replacing an element that is itself part of the chosen triple, versus replacing a spare fourth element",
+      "Answer can be negative when three zeros or forced signs prevent a positive product; 64-bit multiplication is required"
+    ],
+    "socraticHints": [
+      "Why would the replacement value only ever be most useful at an endpoint, 100000 or -100000?",
+      "To get a large positive product of three, what sign patterns work: three positives, or one positive and two negatives?",
+      "Keep the two largest and two smallest original values, evaluate products pairing two same-sign extremes with +100000 or -100000 (including replacing a spare index), and take the maximum in 64-bit arithmetic."
+    ]
+  },
+  {
+    "id": "dsa-toggle-light-bulbs",
+    "title": "Toggle Light Bulbs",
+    "leetcodeNumber": 3842,
+    "category": "DSA",
+    "difficulty": "Easy",
+    "estimatedMinutes": 7,
+    "tags": [
+      "Array",
+      "Hash Table",
+      "Sorting",
+      "Simulation"
+    ],
+    "prompt": "There are 100 light bulbs numbered 1 to 100, all initially off. For each value in the array bulbs, toggle that numbered bulb on or off. Return the numbers of bulbs left on, sorted ascending, or an empty list if none are on. For example, bulbs = [10,30,20,10] leaves 20 and 30 on.",
+    "constraints": [
+      "1 <= bulbs.length <= 100",
+      "1 <= bulbs[i] <= 100"
+    ],
+    "optimalComplexity": "O(n + 100) time, O(100) space (Parity count per bulb number, or a toggle set)",
+    "expectedEdgeCases": [
+      "Same bulb toggled twice returns to off, e.g. [100,100] gives an empty list",
+      "Bulb toggled an odd number of times ends on",
+      "Output must be sorted ascending regardless of toggle order",
+      "Empty result returns an empty list, not null"
+    ],
+    "socraticHints": [
+      "Does the order of operations matter, or only how many times each bulb number appears?",
+      "What single bit of state per bulb (on/off) do you need, and how many bulbs exist in total?",
+      "Count occurrences modulo 2 for each bulb number 1 to 100 (or toggle membership in a set), then collect the odd-count numbers in ascending order."
+    ]
+  },
+  {
+    "id": "dsa-longest-arithmetic-sequence-after-changing-at-most-one-element",
+    "title": "Longest Arithmetic Sequence After Changing At Most One Element",
+    "leetcodeNumber": 3872,
+    "category": "DSA",
+    "difficulty": "Medium",
+    "estimatedMinutes": 11,
+    "tags": [
+      "Array",
+      "Enumeration"
+    ],
+    "prompt": "Given an integer array nums, you may replace at most one element with any integer, then select an arithmetic subarray (consecutive elements with constant difference). Return the maximum length of arithmetic subarray you can obtain. For example, nums = [9,7,5,10,1] becomes [9,7,5,3,1] by changing 10 to 3, giving length 5 with difference -2.",
+    "constraints": [
+      "4 <= nums.length <= 10^5",
+      "1 <= nums[i] <= 10^5"
+    ],
+    "optimalComplexity": "O(N) time, O(N) space (Track arithmetic run lengths by difference, allowing one bridged/changed element)",
+    "expectedEdgeCases": [
+      "Changing zero elements is allowed; an already arithmetic array returns its full length",
+      "The changed element can lie at the start, middle, or end of the chosen subarray with different implied differences",
+      "Two mismatches cannot be fixed by one replacement",
+      "Subarray must stay contiguous; a subsequence does not count"
+    ],
+    "socraticHints": [
+      "In any feasible subarray, at most one position deviates from the arithmetic progression, so at least two unchanged positions determine its difference. Which pairs of positions can you enumerate to get candidate differences?",
+      "Once a candidate difference and start are fixed, how far can you extend while counting mismatches?",
+      "Enumerate candidate differences from pairs of positions that must both be unchanged, extend each run allowing at most one changed element, and keep the maximum length."
     ]
   },
   {
