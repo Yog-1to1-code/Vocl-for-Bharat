@@ -7,6 +7,7 @@ import {
   startGoogleOAuth,
   type AuthUser,
 } from '../lib/supabaseAuth';
+import { trackEvent } from '../lib/analytics';
 
 interface AuthScreenProps {
   onSuccess: (user: AuthUser) => void;
@@ -53,17 +54,25 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
       if (mode === 'signup') {
         const res = await signUpWithPassword(trimmedEmail, password);
         if (res.emailConfirmationRequired) {
+          trackEvent('signup_success', { email: trimmedEmail, email_confirmation_required: true });
           setInfo(
             'Account created! Check your email to confirm, then tap Sign In.'
           );
         } else if (res.user) {
+          trackEvent('signup_success', { email: trimmedEmail });
           onSuccess(res.user);
         }
       } else {
         const user = await signInWithPassword(trimmedEmail, password);
+        trackEvent('login_success', { email: trimmedEmail });
         onSuccess(user);
       }
     } catch (err) {
+      trackEvent('login_failed', {
+        email: trimmedEmail,
+        mode,
+        error_message: err instanceof Error ? err.message : 'Authentication failed.',
+      });
       setError(
         err instanceof Error ? err.message : 'Authentication failed.'
       );

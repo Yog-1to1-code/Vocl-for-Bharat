@@ -29,6 +29,7 @@ import {
   type AuthUser,
 } from './lib/supabaseAuth';
 import { GeminiLiveClient } from './lib/geminiLive';
+import { initAnalytics, trackEvent } from './lib/analytics';
 import {
   clearSavedSessions,
   computeDailyStreak,
@@ -95,6 +96,11 @@ export function App() {
 
   const supabaseConfigured = isSupabaseConfigured();
   const isPreviewMode = !supabaseConfigured;
+
+  useEffect(() => {
+    initAnalytics();
+    trackEvent('page_view', { path: window.location.pathname });
+  }, []);
 
   useEffect(() => {
     if (!supabaseConfigured) {
@@ -178,6 +184,7 @@ export function App() {
   }, [savedSessions]);
 
   const handleSelectProblem = useCallback((problem: Problem) => {
+    trackEvent('drill_opened', { drill_id: problem.id, drill_title: problem.title });
     setSelectedProblem(problem);
     setError(null);
     setScreen('brief');
@@ -191,6 +198,11 @@ export function App() {
     setFinalAudioUploaded(Boolean(record.audioUploaded));
     setIsNewPersonalBest(false);
     setScreen('autopsy');
+    trackEvent('scorecard_viewed', {
+      drill_id: record.problem.id,
+      drill_title: record.problem.title,
+      overall_score: record.scorecard.overallScore,
+    });
   }, []);
 
   const handleStartSession = useCallback(async () => {
@@ -211,6 +223,11 @@ export function App() {
     try {
       const sessionMeta = await startSession(selectedProblem.id);
       sessionMetaRef.current = sessionMeta;
+      trackEvent('drill_started', {
+        drill_id: selectedProblem.id,
+        drill_title: selectedProblem.title,
+        session_id: sessionMeta.sessionId,
+      });
       if (sessionMeta.quota) {
         setQuota(sessionMeta.quota);
         setActiveRemainingSec(
@@ -253,6 +270,7 @@ export function App() {
     setMuted((prev) => {
       const next = !prev;
       liveClientRef.current?.setMuted(next);
+      trackEvent('mic_toggled', { muted: next });
       return next;
     });
   }, []);
@@ -266,8 +284,9 @@ export function App() {
   }, []);
 
   const handleAskHint = useCallback(() => {
+    trackEvent('hint_used', { drill_id: selectedProblem?.id ?? null });
     liveClientRef.current?.requestHint();
-  }, []);
+  }, [selectedProblem]);
 
   const handleEndAndGrade = useCallback(
     async (durationSec: number) => {
@@ -343,6 +362,17 @@ export function App() {
         setIsNewPersonalBest(beatPrevious);
         setScorecard(graded);
         setScreen('autopsy');
+        trackEvent('drill_ended', {
+          drill_id: selectedProblem.id,
+          drill_title: selectedProblem.title,
+          duration_sec: durationSec,
+          overall_score: graded.overallScore,
+        });
+        trackEvent('scorecard_viewed', {
+          drill_id: selectedProblem.id,
+          drill_title: selectedProblem.title,
+          overall_score: graded.overallScore,
+        });
         refreshQuota();
       } catch (err) {
         setError(
@@ -396,6 +426,7 @@ export function App() {
   );
 
   const handleSignOut = useCallback(async () => {
+    trackEvent('logout', {});
     await supabaseSignOut();
     clearSavedSessions();
     setSavedSessions([]);
@@ -408,6 +439,9 @@ export function App() {
   }, []);
 
   const navigateTab = useCallback((tab: Tab) => {
+    trackEvent('tab_switch', { tab });
+    if (tab === 'grades') trackEvent('grades_viewed', {});
+    if (tab === 'profile') trackEvent('profile_viewed', {});
     setActiveTab(tab);
     setScreen('tabs');
     setError(null);

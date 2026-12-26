@@ -27,6 +27,20 @@ export interface Env {
   JUDGE_BYPASS_CODE?: string;
   RATE_LIMIT_MAX_PER_HOUR?: string;
   CORS_ORIGIN?: string;
+  ADMIN_PASSWORD?: string;
+  ADMIN_TOKEN_SECRET?: string;
+}
+
+export interface AnalyticsEventRow {
+  user_id: string | null;
+  user_email: string | null;
+  device_id: string;
+  tab_session_id: string;
+  event_name: string;
+  page_path: string | null;
+  metadata: Record<string, unknown>;
+  device_info: Record<string, unknown>;
+  geo_info: Record<string, unknown>;
 }
 
 export interface StartSessionRequest {

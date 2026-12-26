@@ -1,4 +1,5 @@
 import type {
+  AnalyticsEventRow,
   ApproachEvaluation,
   AutopsyScorecard,
   ClientPlatform,
@@ -377,6 +378,52 @@ export interface PersistedSessionRow {
   audio_storage_path: string | null;
   created_at: string;
   ended_at: string | null;
+}
+
+export async function insertAnalyticsEvents(
+  env: Env,
+  rows: AnalyticsEventRow[]
+): Promise<void> {
+  if (rows.length === 0) return;
+  try {
+    const res = await fetch(`${baseUrl(env)}/rest/v1/web_analytics_events`, {
+      method: 'POST',
+      headers: supabaseHeaders(env, { Prefer: 'return=minimal' }),
+      body: JSON.stringify(rows),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.error(`Supabase insertAnalyticsEvents failed (${res.status}):`, errText);
+    }
+  } catch (err) {
+    console.error('Supabase insertAnalyticsEvents failed:', err);
+  }
+}
+
+export interface StoredAnalyticsEvent extends AnalyticsEventRow {
+  id: string;
+  created_at: string;
+}
+
+/** Fetches recent analytics rows (newest first) for the admin dashboard. */
+export async function fetchAnalyticsEvents(
+  env: Env,
+  params: { limit?: number; userEmail?: string | null; sinceIso?: string | null }
+): Promise<StoredAnalyticsEvent[]> {
+  const limit = Math.min(10000, Math.max(1, params.limit ?? 1000));
+  let url =
+    `${baseUrl(env)}/rest/v1/web_analytics_events` +
+    `?select=id,created_at,user_id,user_email,device_id,tab_session_id,event_name,page_path,metadata,device_info,geo_info` +
+    `&order=created_at.desc&limit=${limit}`;
+  if (params.userEmail) url += `&user_email=ilike.${encodeURIComponent(params.userEmail)}`;
+  if (params.sinceIso) url += `&created_at=gte.${encodeURIComponent(params.sinceIso)}`;
+  const res = await fetch(url, { method: 'GET', headers: supabaseHeaders(env) });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Supabase fetchAnalyticsEvents failed (${res.status}): ${errText}`);
+  }
+  const rows = (await res.json()) as StoredAnalyticsEvent[];
+  return Array.isArray(rows) ? rows : [];
 }
 
 export async function listUserCompletedSessions(
