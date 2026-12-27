@@ -29,6 +29,25 @@ export async function onRequest(context) {
   }
 
   const url = new URL(request.url);
+
+  // Non-sensitive reachability check: confirms WORKER_URL reaches the real
+  // Worker without exposing the URL itself.
+  if (url.pathname === '/api/admin/health') {
+    let upstreamStatus = 0;
+    try {
+      const upstream = await fetch(`${workerUrl}/health`);
+      upstreamStatus = upstream.status;
+    } catch {
+      upstreamStatus = 502;
+    }
+    return new Response(JSON.stringify({ ok: upstreamStatus === 200, upstreamStatus }), {
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   const target = `${workerUrl}${url.pathname}${url.search}`;
 
   const headers = new Headers();

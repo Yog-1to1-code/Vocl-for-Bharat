@@ -1,6 +1,13 @@
 (function () {
   'use strict';
 
+  // Boot indicator: flips from "Loading…" to "Ready" as the very first step,
+  // so a stuck "Loading…" means this script did not execute (e.g. blocked).
+  try {
+    var bootStatus = document.getElementById('boot-status');
+    if (bootStatus) bootStatus.textContent = 'Ready';
+  } catch (e) { /* ignore */ }
+
   // Zero-build admin dashboard. All API calls are same-origin relative
   // paths (/api/admin/*); the Cloudflare Pages Function in
   // functions/api/admin/[[path]].js proxies them to the Worker using the
@@ -48,6 +55,20 @@
     return { Authorization: 'Bearer ' + state.token, 'Content-Type': 'application/json' };
   }
 
+  // Parse a response as JSON without throwing on HTML error pages etc.
+  async function readJsonSafe(res) {
+    var text = '';
+    try { text = await res.text(); } catch (e) { text = ''; }
+    try {
+      return { data: JSON.parse(text), snippet: '' };
+    } catch (e) {
+      return {
+        data: {},
+        snippet: String(text || '').replace(/\s+/g, ' ').trim().slice(0, 160),
+      };
+    }
+  }
+
   function showLoginError(message) {
     var el = $('login-error');
     el.textContent = message;
@@ -88,8 +109,13 @@
       showLogin('Session expired. Please sign in again.');
       throw new Error('Unauthorized');
     }
-    if (!res.ok) throw new Error('Request failed (' + res.status + ')');
-    return res.json();
+    var parsed = await readJsonSafe(res);
+    if (!res.ok) {
+      throw new Error(
+        'Request failed (HTTP ' + res.status + (parsed.snippet ? ': ' + parsed.snippet : '') + ')'
+      );
+    }
+    return parsed.data;
   }
 
   // ---- Login / logout -------------------------------------------------------
@@ -115,10 +141,15 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: password }),
       });
-      var data = await res.json().catch(function () { return {}; });
+      var parsed = await readJsonSafe(res);
+      var data = parsed.data || {};
       if (!res.ok || !data.token) {
         showLoginError(
-          data.error || 'Sign-in failed (HTTP ' + res.status + ' ' + res.statusText + ')'
+          data.error ||
+            'Sign-in failed (HTTP ' +
+              res.status +
+              (parsed.snippet ? ': ' + parsed.snippet : ' ' + res.statusText) +
+              ')'
         );
         return;
       }

@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Vocl Admin — Analytics</title>
     <meta name="robots" content="noindex" />
-    <link rel="stylesheet" href="./styles.css?v=3" />
+    <link rel="stylesheet" href="./styles.css?v=4" />
   </head>
   <body>
     <!-- Password gate -->
     <main id="login-view" class="login-wrap">
-      <form id="login-form" class="login-card">
+      <form id="login-form" class="login-card" onsubmit="return false;">
         <div class="brand">Vocl <span>Admin</span></div>
         <p class="muted">Web analytics dashboard. Restricted access.</p>
         <label>
@@ -19,6 +19,8 @@
         </label>
         <p id="login-error" class="error" role="alert" hidden></p>
         <button type="submit" id="signin-btn" class="btn primary">Sign in</button>
+        <p id="boot-status" class="muted">Loading…</p>
+        <noscript><p class="error">JavaScript is required for the admin dashboard.</p></noscript>
       </form>
     </main>
 
@@ -117,6 +119,6 @@
       </aside>
     </div>
 
-    <script defer src="./app.js?v=3"></script>
+    <script defer src="./app.js?v=4"></script>
   </body>
 </html>
