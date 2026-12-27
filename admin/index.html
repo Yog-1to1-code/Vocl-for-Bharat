@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Vocl Admin — Analytics</title>
     <meta name="robots" content="noindex" />
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css?v=2" />
   </head>
   <body>
     <!-- Password gate -->
@@ -14,15 +14,11 @@
         <div class="brand">Vocl <span>Admin</span></div>
         <p class="muted">Web analytics dashboard. Restricted access.</p>
         <label>
-          Worker URL
-          <input id="worker-url" type="url" placeholder="https://your-worker.workers.dev" autocomplete="off" />
-        </label>
-        <label>
           Admin password
-          <input id="admin-password" type="password" placeholder="••••••••" autocomplete="current-password" />
+          <input id="admin-password" type="password" placeholder="••••••••" autocomplete="current-password" autofocus />
         </label>
-        <p id="login-error" class="error" hidden></p>
-        <button type="submit" class="btn primary">Sign in</button>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button type="submit" id="signin-btn" class="btn primary">Sign in</button>
       </form>
     </main>
 
@@ -121,6 +117,6 @@
       </aside>
     </div>
 
-    <script src="./app.js"></script>
+    <script defer src="./app.js?v=2"></script>
   </body>
 </html>

@@ -1,20 +1,17 @@
 (function () {
   'use strict';
 
-  // Zero-build admin dashboard. The deployed Bharat Worker URL is baked in
-  // as the default (it is a public URL, also embedded in the vocl-demo web
-  // bundle via VITE_API_BASE_URL) so nobody has to type it at login. It can
-  // still be overridden on the login screen (saved to localStorage) or via
-  // ?worker=<url>. The admin password itself is never stored here — it is a
-  // Worker secret (ADMIN_PASSWORD) verified server-side.
-  var DEFAULT_WORKER_URL = 'https://vocl-for-bharat.aiprojecttester.workers.dev';
-  var WORKER_URL_KEY = 'vocl_admin_worker_url';
+  // Zero-build admin dashboard. All API calls are same-origin relative
+  // paths (/api/admin/*); the Cloudflare Pages Function in
+  // functions/api/admin/[[path]].js proxies them to the Worker using the
+  // server-side WORKER_URL Pages secret. No Worker URL ever appears in
+  // client JS, and the admin password is verified server-side
+  // (Worker secret ADMIN_PASSWORD).
   var TOKEN_KEY = 'vocl_admin_token';
   var REFRESH_MS = 15000;
 
   var state = {
     token: sessionStorage.getItem(TOKEN_KEY) || '',
-    workerUrl: (localStorage.getItem(WORKER_URL_KEY) || DEFAULT_WORKER_URL).replace(/\/+$/, ''),
     tab: 'overview',
     overview: null,
     liveEvents: [],
@@ -34,20 +31,33 @@
     var d = new Date(iso);
     return isNaN(d.getTime()) ? esc(iso) : d.toLocaleString();
   }
-  function apiUrl(path) { return state.workerUrl + path; }
+  function apiUrl(path) { return path; }
   function authHeaders() {
     return { Authorization: 'Bearer ' + state.token, 'Content-Type': 'application/json' };
+  }
+
+  function showLoginError(message) {
+    var el = $('login-error');
+    el.textContent = message;
+    el.hidden = false;
+    el.style.display = 'block';
+  }
+
+  function clearLoginError() {
+    var el = $('login-error');
+    el.textContent = '';
+    el.hidden = true;
+    el.style.display = 'none';
   }
 
   function showLogin(error) {
     stopAutoRefresh();
     $('login-view').hidden = false;
     $('dashboard-view').hidden = true;
-    $('worker-url').value = state.workerUrl;
     if (error) {
-      var el = $('login-error');
-      el.textContent = error;
-      el.hidden = false;
+      showLoginError(error);
+    } else {
+      clearLoginError();
     }
   }
 
@@ -71,19 +81,20 @@
   }
 
   // ---- Login / logout -------------------------------------------------------
+  // Form submit handles both the Sign in click and pressing Enter.
   $('login-form').addEventListener('submit', async function (e) {
     e.preventDefault();
-    var workerUrl = $('worker-url').value.trim().replace(/\/+$/, '');
     var password = $('admin-password').value;
-    var errEl = $('login-error');
-    errEl.hidden = true;
-    if (!workerUrl) {
-      errEl.textContent = 'Enter the Worker URL.';
-      errEl.hidden = false;
+    var btn = $('signin-btn');
+    clearLoginError();
+    if (!password) {
+      showLoginError('Enter the admin password.');
+      $('admin-password').focus();
       return;
     }
-    state.workerUrl = workerUrl;
-    localStorage.setItem(WORKER_URL_KEY, workerUrl);
+    btn.disabled = true;
+    var originalLabel = btn.textContent;
+    btn.textContent = 'Signing in…';
     try {
       var res = await fetch(apiUrl('/api/admin/login'), {
         method: 'POST',
@@ -92,8 +103,9 @@
       });
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok || !data.token) {
-        errEl.textContent = data.error || 'Sign-in failed (' + res.status + ')';
-        errEl.hidden = false;
+        showLoginError(
+          data.error || 'Sign-in failed (HTTP ' + res.status + ' ' + res.statusText + ')'
+        );
         return;
       }
       state.token = data.token;
@@ -101,8 +113,12 @@
       $('admin-password').value = '';
       showDashboard();
     } catch (err) {
-      errEl.textContent = 'Cannot reach Worker at ' + workerUrl;
-      errEl.hidden = false;
+      showLoginError(
+        'Network error — could not reach the admin proxy. Check your connection and try again.'
+      );
+    } finally {
+      btn.disabled = false;
+      btn.textContent = originalLabel;
     }
   });
 
@@ -112,18 +128,6 @@
     closePanel();
     showLogin('');
   });
-
-  if (sessionStorage.getItem(WORKER_URL_KEY) || localStorage.getItem(WORKER_URL_KEY)) {
-    state.workerUrl = localStorage.getItem(WORKER_URL_KEY) || state.workerUrl;
-  }
-  if (!state.workerUrl) {
-    var params = new URLSearchParams(window.location.search);
-    var fromQuery = params.get('worker');
-    if (fromQuery) {
-      state.workerUrl = fromQuery.replace(/\/+$/, '');
-      localStorage.setItem(WORKER_URL_KEY, state.workerUrl);
-    }
-  }
 
   // ---- Tabs / refresh -------------------------------------------------------
   document.querySelectorAll('.tab').forEach(function (btn) {
@@ -367,7 +371,7 @@
   $('live-filter').addEventListener('change', renderLive);
 
   // ---- Boot -----------------------------------------------------------------
-  if (state.token && state.workerUrl) {
+  if (state.token) {
     showDashboard();
   } else {
     showLogin('');
