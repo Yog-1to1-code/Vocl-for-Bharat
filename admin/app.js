@@ -1,10 +1,13 @@
 (function () {
   'use strict';
 
-  // Zero-build admin dashboard. Configure the Worker URL here or on the
-  // login screen (saved to localStorage). Default mirrors web/src/lib/api.ts,
-  // whose production value comes from VITE_API_BASE_URL at build time.
-  var DEFAULT_WORKER_URL = '';
+  // Zero-build admin dashboard. The deployed Bharat Worker URL is baked in
+  // as the default (it is a public URL, also embedded in the vocl-demo web
+  // bundle via VITE_API_BASE_URL) so nobody has to type it at login. It can
+  // still be overridden on the login screen (saved to localStorage) or via
+  // ?worker=<url>. The admin password itself is never stored here — it is a
+  // Worker secret (ADMIN_PASSWORD) verified server-side.
+  var DEFAULT_WORKER_URL = 'https://vocl-for-bharat.aiprojecttester.workers.dev';
   var WORKER_URL_KEY = 'vocl_admin_worker_url';
   var TOKEN_KEY = 'vocl_admin_token';
   var REFRESH_MS = 15000;
