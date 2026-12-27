@@ -10,8 +10,20 @@
   var TOKEN_KEY = 'vocl_admin_token';
   var REFRESH_MS = 15000;
 
+  // Brave Shields / strict privacy settings can throw on Web Storage access.
+  // Never let that kill the script before event listeners bind.
+  function safeSessionGet(key) {
+    try { return sessionStorage.getItem(key) || ''; } catch (e) { return ''; }
+  }
+  function safeSessionSet(key, value) {
+    try { sessionStorage.setItem(key, value); } catch (e) { /* in-memory only */ }
+  }
+  function safeSessionRemove(key) {
+    try { sessionStorage.removeItem(key); } catch (e) { /* ignore */ }
+  }
+
   var state = {
-    token: sessionStorage.getItem(TOKEN_KEY) || '',
+    token: safeSessionGet(TOKEN_KEY),
     tab: 'overview',
     overview: null,
     liveEvents: [],
@@ -72,7 +84,7 @@
     var res = await fetch(apiUrl(path), { headers: authHeaders() });
     if (res.status === 401) {
       state.token = '';
-      sessionStorage.removeItem(TOKEN_KEY);
+      safeSessionRemove(TOKEN_KEY);
       showLogin('Session expired. Please sign in again.');
       throw new Error('Unauthorized');
     }
@@ -82,6 +94,7 @@
 
   // ---- Login / logout -------------------------------------------------------
   // Form submit handles both the Sign in click and pressing Enter.
+  function bindLoginForm() {
   $('login-form').addEventListener('submit', async function (e) {
     e.preventDefault();
     var password = $('admin-password').value;
@@ -95,6 +108,7 @@
     btn.disabled = true;
     var originalLabel = btn.textContent;
     btn.textContent = 'Signing in…';
+    var startedAt = Date.now();
     try {
       var res = await fetch(apiUrl('/api/admin/login'), {
         method: 'POST',
@@ -109,7 +123,7 @@
         return;
       }
       state.token = data.token;
-      sessionStorage.setItem(TOKEN_KEY, data.token);
+      safeSessionSet(TOKEN_KEY, data.token);
       $('admin-password').value = '';
       showDashboard();
     } catch (err) {
@@ -117,14 +131,24 @@
         'Network error — could not reach the admin proxy. Check your connection and try again.'
       );
     } finally {
+      // Keep "Signing in…" visible briefly so the click/Enter feedback is
+      // perceptible even when the proxy responds very fast.
+      var waitMs = Math.max(0, 600 - (Date.now() - startedAt));
+      if (waitMs > 0) await new Promise(function (r) { setTimeout(r, waitMs); });
       btn.disabled = false;
       btn.textContent = originalLabel;
     }
   });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindLoginForm);
+  } else {
+    bindLoginForm();
+  }
 
   $('logout-btn').addEventListener('click', function () {
     state.token = '';
-    sessionStorage.removeItem(TOKEN_KEY);
+    safeSessionRemove(TOKEN_KEY);
     closePanel();
     showLogin('');
   });

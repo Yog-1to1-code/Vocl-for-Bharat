@@ -21,7 +21,17 @@ body {
 }
 
 .muted { color: var(--muted); font-size: 13px; }
-.error { color: var(--danger); font-size: 13px; margin: 4px 0; }
+.error {
+  color: #fecaca;
+  background: rgba(248, 113, 113, 0.14);
+  border: 1px solid var(--danger);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 4px 0;
+}
+.error[hidden] { display: none !important; }
 
 .login-wrap {
   min-height: 100vh;
